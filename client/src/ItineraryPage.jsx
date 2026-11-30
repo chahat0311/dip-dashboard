@@ -180,7 +180,7 @@ export default function ItineraryPage({ user, onExpired }) {
   useEffect(() => {
     let cancelled = false;
     api.listItineraries(groupId)
-      .then((versions) => {
+      .then(({ items: versions }) => {
         const latest = versions.find((v) => v.status !== 'Superseded');
         return latest ? api.getItinerary(latest.id) : null;
       })

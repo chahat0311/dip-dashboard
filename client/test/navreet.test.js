@@ -59,9 +59,9 @@ describe('api client', () => {
         json: async () => ({ error: { code: 'validation', message: 'Please fix', fields: [{ leg: 1, field: 'to_city' }] } }),
       };
     };
-    const api = createApi(fakeFetch, 'https://api.example.test');
+    const api = createApi(fakeFetch, 'https://api.example.test/api/v1');
     await expect(api.submitItinerary(3, [])).rejects.toMatchObject({ status: 422, fields: [{ leg: 1, field: 'to_city' }] });
-    expect(calls[0].url).toBe('https://api.example.test/groups/3/itineraries');
+    expect(calls[0].url).toBe('https://api.example.test/api/v1/groups/3/itineraries');
     expect(calls[0].opts.credentials).toBe('include');
   });
 });

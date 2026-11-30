@@ -36,9 +36,10 @@ export function createApp({
     }
   });
 
+  // A3: every API route is versioned under /api/v1. /health stays at the root for Render's health check.
   app.use(loadUser({ repos }));
-  app.use(authRoutes({ repos, google, config }));                     // S7.1
-  app.use(itineraryRoutes({ repos, ...(now ? { now } : {}) }));        // S4.1, S4.2
+  app.use('/api/v1', authRoutes({ repos, google, config }));                     // S7.1
+  app.use('/api/v1', itineraryRoutes({ repos, ...(now ? { now } : {}) }));        // S4.1, S4.2
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });
@@ -48,6 +49,12 @@ export function createApp({
   app.use((err, _req, res, _next) => {
     if (err.type === 'entity.parse.failed') {
       return res.status(400).json({ error: { code: 'bad_json', message: 'The request body is not valid JSON.' } });
+    }
+    // Errors that carry their own HTTP status (e.g. an HttpError(403, 'FORBIDDEN', ...)) keep it.
+    if (Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
+      return res.status(err.status).json({
+        error: { code: err.code || 'error', message: err.message, fields: err.fields ?? err.details ?? {} },
+      });
     }
     console.error(err);
     res.status(500).json({ error: { code: 'server_error', message: 'Something went wrong. Please try again.' } });

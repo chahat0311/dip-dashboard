@@ -15,7 +15,8 @@ CREATE INDEX sessions_user_id_idx ON sessions(user_id);
 CREATE INDEX sessions_expires_at_idx ON sessions(expires_at);
 
 -- US7: refused sign-ins and out-of-scope requests. S7.1 writes 'not_on_roster';
--- S7.2 (route checks) adds 'role_scope' rows. Reason is free text so later stories can add codes.
+-- S7.2 (route checks) adds denied requests with their HTTP status. This is the one shared definition:
+-- later migrations must not create access_log again.
 CREATE TABLE access_log (
   id         BIGSERIAL PRIMARY KEY,
   at         TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -23,6 +24,7 @@ CREATE TABLE access_log (
   email      TEXT,
   method     TEXT,
   path       TEXT,
+  status     INTEGER,
   reason     TEXT NOT NULL,
   ip         TEXT
 );

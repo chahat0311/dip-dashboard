@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-export function createApi(fetchImpl = (...args) => fetch(...args), base = apiBaseUrl()) {
+export function createApi(fetchImpl = (...args) => fetch(...args), base = `${apiBaseUrl()}/api/v1`) {
   async function call(path, { method = 'GET', body } = {}) {
     const res = await fetchImpl(`${base}${path}`, {
       method,

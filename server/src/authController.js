@@ -17,7 +17,7 @@ export function loadConfig(env = process.env) {
     google: {
       clientId: googleClientId,
       clientSecret: googleClientSecret,
-      redirectUri: env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/auth/google/callback',
+      redirectUri: env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/api/v1/auth/google/callback',
       enabled: Boolean(googleClientId && googleClientSecret),
     },
     // Dev-only email login for local testing without Google keys. Never on in production.
@@ -175,6 +175,7 @@ export function loadUser({ repos }) {
     req.user = null;
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (token) req.user = await repos.sessions.findUser(hashToken(token));
+    if (req.user) req.user.groupId = req.user.group_id; // some teammates' code reads groupId
     next();
   };
 }
@@ -267,7 +268,7 @@ export function authRoutes({ repos, google, config }) {
   router.get('/me', requireUser, (req, res) => {
     const u = req.user;
     res.json({
-      id: u.id, email: u.email, name: u.name, role: u.role,
+      id: u.id, email: u.email, name: u.name, role: u.role, group_id: u.group_id,
       group: u.group_id ? { id: u.group_id, code: u.group_code, title: u.group_title } : null,
     });
   });

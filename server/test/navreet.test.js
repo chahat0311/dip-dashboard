@@ -127,7 +127,7 @@ function makeApp({ config = testConfig(), google, now } = {}) {
 
 // Signs in through the dev login and returns the Cookie header to send on later requests.
 export async function signInAs(agent, email) {
-  const res = await agent.post('/auth/dev-login').send({ email });
+  const res = await agent.post('/api/v1/auth/dev-login').send({ email });
   if (res.status !== 204) throw new Error(`sign-in as ${email} failed: ${res.status}`);
   return res.headers['set-cookie'].map((c) => c.split(';')[0]).join('; ');
 }
@@ -163,12 +163,12 @@ function fakeGoogle(profile) {
 
 // Runs /auth/google/start, then the callback with the state Google would send back.
 async function googleRoundTrip(app, { state } = {}) {
-  const start = await request(app).get('/auth/google/start');
+  const start = await request(app).get('/api/v1/auth/google/start');
   assert.equal(start.status, 302);
   const sentState = new URL(start.headers.location).searchParams.get('state');
   const stateCookie = start.headers['set-cookie'][0].split(';')[0];
   return request(app)
-    .get(`/auth/google/callback?code=abc&state=${state ?? sentState}`)
+    .get(`/api/v1/auth/google/callback?code=abc&state=${state ?? sentState}`)
     .set('Cookie', stateCookie);
 }
 
@@ -183,7 +183,7 @@ describe('Google sign-in', () => {
     const cookie = res.headers['set-cookie'].find((c) => c.startsWith('dip_session='));
     assert.match(cookie, /HttpOnly/);
 
-    const me = await request(app).get('/me').set('Cookie', cookie.split(';')[0]);
+    const me = await request(app).get('/api/v1/me').set('Cookie', cookie.split(';')[0]);
     assert.equal(me.status, 200);
     assert.equal(me.body.role, 'rep');
     assert.equal(me.body.group.code, 'G01');
@@ -219,7 +219,7 @@ describe('Google sign-in', () => {
 
   test('start explains when Google is not configured', async () => {
     const { app } = makeApp();
-    const res = await request(app).get('/auth/google/start');
+    const res = await request(app).get('/api/v1/auth/google/start');
     assert.equal(res.headers.location, 'http://web.test/account-error?reason=google_not_configured');
   });
 });
@@ -227,29 +227,29 @@ describe('Google sign-in', () => {
 describe('sessions', () => {
   test('/me without a session answers 401', async () => {
     const { app } = makeApp();
-    const res = await request(app).get('/me');
+    const res = await request(app).get('/api/v1/me');
     assert.equal(res.status, 401);
   });
 
   test('logout ends the session', async () => {
     const { app } = makeApp();
     const cookie = await signInAs(request(app), 'committee1@dip.example.test');
-    assert.equal((await request(app).post('/auth/logout').set('Cookie', cookie)).status, 204);
-    assert.equal((await request(app).get('/me').set('Cookie', cookie)).status, 401);
+    assert.equal((await request(app).post('/api/v1/auth/logout').set('Cookie', cookie)).status, 204);
+    assert.equal((await request(app).get('/api/v1/me').set('Cookie', cookie)).status, 401);
   });
 
   test('someone removed from the roster loses access straight away', async () => {
     const { app, roster } = makeApp();
     const cookie = await signInAs(request(app), 'fellow1@dip.example.test');
     roster.delete('fellow1@dip.example.test');
-    assert.equal((await request(app).get('/me').set('Cookie', cookie)).status, 401);
+    assert.equal((await request(app).get('/api/v1/me').set('Cookie', cookie)).status, 401);
   });
 });
 
 describe('dev login', () => {
   test('refuses a non-roster email with 403 and logs it', async () => {
     const { app, state } = makeApp();
-    const res = await request(app).post('/auth/dev-login').send({ email: 'nobody@example.test' });
+    const res = await request(app).post('/api/v1/auth/dev-login').send({ email: 'nobody@example.test' });
     assert.equal(res.status, 403);
     assert.equal(res.body.error.code, 'not_on_roster');
     assert.equal(state.accessLog[0].reason, 'not_on_roster');
@@ -257,13 +257,13 @@ describe('dev login', () => {
 
   test('does not exist when turned off', async () => {
     const { app } = makeApp({ config: testConfig({ devLogin: false }) });
-    const res = await request(app).post('/auth/dev-login').send({ email: 'rep.g01@dip.example.test' });
+    const res = await request(app).post('/api/v1/auth/dev-login').send({ email: 'rep.g01@dip.example.test' });
     assert.equal(res.status, 404);
   });
 
   test('/auth/config tells the login page which options exist', async () => {
     const { app } = makeApp();
-    const res = await request(app).get('/auth/config');
+    const res = await request(app).get('/api/v1/auth/config');
     assert.deepEqual(res.body, { google: false, devLogin: true });
   });
 });
@@ -377,7 +377,7 @@ describe('POST /groups/:gid/itineraries', () => {
   test('a rep submits for their own group: Pending review, checks returned (happy path)', async () => {
     const { app } = makeApp();
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
-    const res = await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     assert.equal(res.status, 201);
     assert.equal(res.body.itinerary.status, 'Pending review');
     assert.equal(res.body.itinerary.version, 1);
@@ -391,7 +391,7 @@ describe('POST /groups/:gid/itineraries', () => {
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
     const legs = goodLegs();
     legs[1].from_city = 'Udaipur';
-    const res = await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs });
     assert.equal(res.status, 201);
     assert.equal(res.body.itinerary.auto_check_status, 'Failed');
     const fail = res.body.auto_checks.find((c) => !c.passed);
@@ -402,8 +402,8 @@ describe('POST /groups/:gid/itineraries', () => {
   test('resubmitting supersedes the previous version', async () => {
     const { app, state } = makeApp();
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
-    await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
-    const res = await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     assert.equal(res.body.itinerary.version, 2);
     assert.deepEqual(state.itineraries.map((i) => i.status), ['Superseded', 'Pending review']);
   });
@@ -411,9 +411,9 @@ describe('POST /groups/:gid/itineraries', () => {
   test('an approved itinerary cannot be resubmitted', async () => {
     const { app, state } = makeApp();
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
-    await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     state.itineraries[0].status = 'Approved';
-    const res = await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     assert.equal(res.status, 409);
   });
 
@@ -422,7 +422,7 @@ describe('POST /groups/:gid/itineraries', () => {
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
     const legs = goodLegs();
     delete legs[0].to_city;
-    const res = await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs });
     assert.equal(res.status, 422);
     assert.deepEqual(res.body.error.fields, [{ leg: 1, field: 'to_city', message: 'To city is required.' }]);
     assert.equal(state.itineraries.length, 0);
@@ -431,14 +431,14 @@ describe('POST /groups/:gid/itineraries', () => {
   test('a rep cannot submit for another group (404, nothing revealed)', async () => {
     const { app } = makeApp();
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
-    const res = await request(app).post('/groups/2/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    const res = await request(app).post('/api/v1/groups/2/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     assert.equal(res.status, 404);
   });
 
   test('a committee member cannot submit: Access denied and logged (wrong role)', async () => {
     const { app, state } = makeApp();
     const cookie = await signInAs(request(app), 'committee1@dip.example.test');
-    const res = await request(app).post('/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     assert.equal(res.status, 403);
     assert.equal(res.body.error.code, 'access_denied');
     assert.equal(state.accessLog.at(-1).reason, 'role_scope');
@@ -446,7 +446,7 @@ describe('POST /groups/:gid/itineraries', () => {
 
   test('not signed in answers 401', async () => {
     const { app } = makeApp();
-    const res = await request(app).post('/groups/1/itineraries').send({ legs: goodLegs() });
+    const res = await request(app).post('/api/v1/groups/1/itineraries').send({ legs: goodLegs() });
     assert.equal(res.status, 401);
   });
 });
@@ -455,38 +455,38 @@ describe('reading itineraries', () => {
   async function submitted() {
     const ctx = makeApp();
     const rep = await signInAs(request(ctx.app), 'rep.g01@dip.example.test');
-    await request(ctx.app).post('/groups/1/itineraries').set('Cookie', rep).send({ legs: goodLegs() });
+    await request(ctx.app).post('/api/v1/groups/1/itineraries').set('Cookie', rep).send({ legs: goodLegs() });
     return { ...ctx, rep };
   }
 
   test('the rep sees their versions, one itinerary and its checks', async () => {
     const { app, rep } = await submitted();
-    const list = await request(app).get('/groups/1/itineraries').set('Cookie', rep);
-    assert.equal(list.body.length, 1);
-    const one = await request(app).get('/itineraries/1').set('Cookie', rep);
+    const list = await request(app).get('/api/v1/groups/1/itineraries').set('Cookie', rep);
+    assert.equal(list.body.items.length, 1);
+    const one = await request(app).get('/api/v1/itineraries/1').set('Cookie', rep);
     assert.equal(one.body.legs.length, 2);
-    const checks = await request(app).get('/itineraries/1/auto-checks').set('Cookie', rep);
+    const checks = await request(app).get('/api/v1/itineraries/1/auto-checks').set('Cookie', rep);
     assert.ok(checks.body.every((c) => c.passed));
   });
 
   test('another group\'s rep gets 404', async () => {
     const { app } = await submitted();
     const other = await signInAs(request(app), 'rep.g02@dip.example.test');
-    assert.equal((await request(app).get('/itineraries/1').set('Cookie', other)).status, 404);
+    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', other)).status, 404);
   });
 
   test('an assigned Fellow can read; an unassigned one gets 404', async () => {
     const { app, state } = await submitted();
     const fellow = await signInAs(request(app), 'fellow1@dip.example.test');
-    assert.equal((await request(app).get('/itineraries/1').set('Cookie', fellow)).status, 404);
+    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', fellow)).status, 404);
     const fellowId = [...state.users.values()].find((u) => u.email === 'fellow1@dip.example.test').id;
     state.assignments.add(`1:${fellowId}`);
-    assert.equal((await request(app).get('/itineraries/1').set('Cookie', fellow)).status, 200);
+    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', fellow)).status, 200);
   });
 
   test('the warden is denied', async () => {
     const { app } = await submitted();
     const warden = await signInAs(request(app), 'warden@dip.example.test');
-    assert.equal((await request(app).get('/groups/1/itineraries').set('Cookie', warden)).status, 403);
+    assert.equal((await request(app).get('/api/v1/groups/1/itineraries').set('Cookie', warden)).status, 403);
   });
 });

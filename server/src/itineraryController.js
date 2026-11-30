@@ -246,7 +246,7 @@ export function itineraryRoutes({ repos, now = () => new Date() }) {
     const groupId = parseId(req.params.gid);
     if (req.user.role === 'warden') return denied(req, res);
     if (groupId === null || !(await canRead(req.user, groupId))) return notFound(res);
-    res.json(await repos.itineraries.listForGroup(groupId));
+    res.json({ items: await repos.itineraries.listForGroup(groupId) });
   });
 
   async function loadReadable(req, res) {

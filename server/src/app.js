@@ -1,16 +1,23 @@
 import express from 'express';
 import cors from 'cors';
+import { authRoutes, createAuthRepos, createGoogleClient, loadConfig, loadUser } from './authController.js';
+import { createItineraryRepos, itineraryRoutes } from './itineraryController.js';
 
-// Build the Express app. The pool is injected so tests can pass a fake one.
-export function createApp({ pool }) {
+// Build the Express app. The pool, repositories, Google client and clock are injected
+// so tests can pass fakes and run without a database or a network.
+export function createApp({
+  pool,
+  config = loadConfig(),
+  repos = { ...createAuthRepos(pool), ...createItineraryRepos(pool) },
+  google = createGoogleClient(config.google),
+  now,
+}) {
   const app = express();
+  app.set('trust proxy', 1); // Render sits behind a proxy; needed for req.ip and secure cookies
 
-  const origins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-  app.use(cors({ origin: origins }));
-  app.use(express.json());
+  // credentials: true lets the browser send the session cookie from the React app.
+  app.use(cors({ origin: config.corsOrigins, credentials: true }));
+  app.use(express.json({ limit: '100kb' }));
 
   // T2 walking skeleton: proves React -> Express -> Postgres end to end.
   app.get('/health', async (_req, res) => {
@@ -29,8 +36,28 @@ export function createApp({ pool }) {
     }
   });
 
+  // A3: every API route is versioned under /api/v1. /health stays at the root for Render's health check.
+  app.use(loadUser({ repos }));
+  app.use('/api/v1', authRoutes({ repos, google, config }));                     // S7.1
+  app.use('/api/v1', itineraryRoutes({ repos, ...(now ? { now } : {}) }));        // S4.1, S4.2
+
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });
+  });
+
+  // Express 5 sends errors thrown in async handlers here.
+  app.use((err, _req, res, _next) => {
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: { code: 'bad_json', message: 'The request body is not valid JSON.' } });
+    }
+    // Errors that carry their own HTTP status (e.g. an HttpError(403, 'FORBIDDEN', ...)) keep it.
+    if (Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
+      return res.status(err.status).json({
+        error: { code: err.code || 'error', message: err.message, fields: err.fields ?? err.details ?? {} },
+      });
+    }
+    console.error(err);
+    res.status(500).json({ error: { code: 'server_error', message: 'Something went wrong. Please try again.' } });
   });
 
   return app;

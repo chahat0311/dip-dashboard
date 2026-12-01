@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import { authRoutes, createAuthRepos, createGoogleClient, loadConfig, loadUser } from './authController.js';
 import { createItineraryRepos, itineraryRoutes } from './itineraryController.js';
+import { auditDenials } from './middleware/accessControl.js';
+import { createReviewRouter } from './controllers/reviewController.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -37,9 +39,11 @@ export function createApp({
   });
 
   // A3: every API route is versioned under /api/v1. /health stays at the root for Render's health check.
+  app.use('/api/v1', auditDenials(pool));                                         // S7.2
   app.use(loadUser({ repos }));
   app.use('/api/v1', authRoutes({ repos, google, config }));                     // S7.1
   app.use('/api/v1', itineraryRoutes({ repos, ...(now ? { now } : {}) }));        // S4.1, S4.2
+  app.use('/api/v1', createReviewRouter(pool));                                  // S4.3
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });

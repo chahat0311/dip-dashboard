@@ -4,6 +4,8 @@ import { authRoutes, createAuthRepos, createGoogleClient, loadConfig, loadUser }
 import { createItineraryRepos, itineraryRoutes } from './itineraryController.js';
 import { auditDenials } from './middleware/accessControl.js';
 import { createReviewRouter } from './controllers/reviewController.js';
+import { localFilesRouter } from './services/storage.js';
+import sprint5b from './routes/sprint5b.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -39,11 +41,14 @@ export function createApp({
   });
 
   // A3: every API route is versioned under /api/v1. /health stays at the root for Render's health check.
-  app.use('/api/v1', auditDenials(pool));                                         // S7.2
+  // Signed file links (tickets, exports) go before sign-in: the signature is the credential.
+  app.use('/api/v1/files', localFilesRouter);
+  app.use('/api/v1', auditDenials(pool));                                         // S7.2: log 401/403/404
   app.use(loadUser({ repos }));
   app.use('/api/v1', authRoutes({ repos, google, config }));                     // S7.1
   app.use('/api/v1', itineraryRoutes({ repos, ...(now ? { now } : {}) }));        // S4.1, S4.2
   app.use('/api/v1', createReviewRouter(pool));                                  // S4.3
+  app.use('/api/v1', sprint5b);                                                  // S5.1, S5.2, S2.1
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });

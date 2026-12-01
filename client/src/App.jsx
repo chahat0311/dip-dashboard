@@ -3,10 +3,14 @@
 //   /account-error   S7.1 refused sign-in
 //   anything else    Login if signed out; otherwise the portal for the user's role
 import { useCallback, useEffect, useState } from 'react';
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from './api.js';
 import { apiBaseUrl, describeHealth, fetchHealth } from './health.js';
 import { AccountErrorPage, LoginPage } from './LoginPage.jsx';
 import ItineraryPage from './ItineraryPage.jsx';
+import TicketsPage from './pages/rep/TicketsPage.jsx';
+import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx';
+import ExportPage from './pages/warden/ExportPage.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -53,6 +57,15 @@ function HealthPage() {
   );
 }
 
+// Pages each role can open (A2: separate portals per role). The server still checks every request.
+const NAV = {
+  rep: [['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets']],
+  committee: [['/committee/tickets', 'Tickets']],
+  fellow: [['/committee/tickets', 'Tickets']],
+  head: [['/committee/tickets', 'Tickets'], ['/warden/export', 'Manifest export']],
+  warden: [['/warden/export', 'Manifest export']],
+};
+
 const ROLE_LABELS = {
   rep: 'Group Rep', committee: 'Committee member', fellow: 'DIP Fellow', head: 'Head of DIP', warden: 'Warden',
 };
@@ -66,6 +79,9 @@ function Shell({ user, onSignOut, children }) {
       <header className="topbar">
         <strong>DIP Dashboard</strong>
         <span className="scope">{scope}</span>
+        <nav className="nav">
+          {(NAV[user.role] || []).map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+        </nav>
         <span className="who">{user.name} · {ROLE_LABELS[user.role]}</span>
         <button type="button" onClick={onSignOut}>Sign out</button>
       </header>
@@ -104,14 +120,20 @@ export default function App() {
 
   return (
     <Shell user={user} onSignOut={signOut}>
-      {user.role === 'rep' ? (
-        <ItineraryPage user={user} onExpired={onExpired} />
-      ) : (
-        <section className="card">
-          <h2>Signed in as {ROLE_LABELS[user.role]}</h2>
-          <p>Your portal pages arrive with later stories (review queue, tracking, manifest export).</p>
-        </section>
-      )}
+      <Routes>
+        {user.role === 'rep' && (
+          <>
+            <Route path="/rep/itinerary" element={<ItineraryPage user={user} onExpired={onExpired} />} />
+            <Route path="/rep/tickets" element={<TicketsPage />} />
+          </>
+        )}
+        {['committee', 'fellow', 'head'].includes(user.role) && (
+          <Route path="/committee/tickets" element={<TicketVerificationPage />} />
+        )}
+        {['warden', 'head'].includes(user.role) && <Route path="/warden/export" element={<ExportPage />} />}
+        {/* Anything else goes to the role's first page. */}
+        <Route path="*" element={<Navigate to={(NAV[user.role] || [['/']])[0][0]} replace />} />
+      </Routes>
     </Shell>
   );
 }

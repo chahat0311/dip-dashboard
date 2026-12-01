@@ -1,0 +1,95 @@
+// Warden export page: single page, no sidebar. Route (outside your sidebar layout):
+//   <Route path="/warden/export" element={<ExportPage />} />
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getExport, listExports, startManifestExport } from '../../api/exports.js';
+import { usePolling } from '../../hooks/usePolling.js';
+import { formatDateTimeIST } from '../../lib/format.js';
+import '../../styles/tickets.css';
+
+const POLL_MS = 1000;        // A3 5.1: exports are polled every 1 s
+const SLOW_AFTER_MS = 10000; // the target is under 10 s
+
+export default function ExportPage() {
+  const [phase, setPhase] = useState('idle'); // idle | generating | error
+  const [jobId, setJobId] = useState(null);
+  const [lastGenerated, setLastGenerated] = useState(null);
+  const [error, setError] = useState('');
+  const [slow, setSlow] = useState(false);
+  const startedAt = useRef(0);
+
+  const refreshLast = useCallback(async () => {
+    try {
+      const recent = await listExports(5);
+      setLastGenerated(recent.find((j) => j.status === 'ready')?.generated_at ?? null);
+    } catch { /* the timestamp is a convenience */ }
+  }, []);
+  // Start the first load from a callback, not synchronously inside the effect (react-hooks lint rule).
+  useEffect(() => { void Promise.resolve().then(refreshLast); }, [refreshLast]);
+
+  const download = (url) => {
+    const a = document.createElement('a');
+    a.href = url; // server answers with a 302 to a 5-minute signed URL and a download file name
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  const finish = useCallback(async (job) => {
+    setPhase('idle');
+    setJobId(null);
+    setSlow(false);
+    if (job.status === 'ready') {
+      download(job.download_url);
+      await refreshLast();
+    }
+  }, [refreshLast]);
+
+  const start = async () => {
+    setError('');
+    setPhase('generating');
+    setSlow(false);
+    startedAt.current = Date.now();
+    try {
+      const job = await startManifestExport();
+      if (job.status === 'ready') return finish(job); // synchronous fallback finished inside the request
+      if (job.status === 'failed') throw new Error('The export could not be generated.');
+      setJobId(job.id ?? job.export_id);
+    } catch (err) {
+      setPhase('error');
+      setError(err.message);
+    }
+  };
+
+  usePolling(async () => {
+    const job = await getExport(jobId);
+    if (job.status === 'ready') await finish(job);
+    else if (job.status === 'failed') {
+      setPhase('error');
+      setJobId(null);
+      setError('The export could not be generated. Try again in a moment.');
+    } else if (Date.now() - startedAt.current > SLOW_AFTER_MS) setSlow(true);
+  }, { intervalMs: POLL_MS, enabled: phase === 'generating' && jobId != null });
+
+  const generating = phase === 'generating';
+  return (
+    <main className="tk-export">
+      <h1>Travel manifest</h1>
+      <p className="tk-muted">Approved itineraries only, sorted by date and then group, with any reported delays.</p>
+
+      <button type="button" className="tk-btn tk-btn--primary tk-btn--large" onClick={start} disabled={generating} aria-busy={generating}>
+        {generating && <span className="tk-spinner" aria-hidden="true" />}
+        {generating ? 'Generating…' : 'Export Excel Manifest'}
+      </button>
+
+      <div role="status" aria-live="polite">
+        {generating && slow && <p className="tk-notice">Taking longer than usual. The file will download as soon as it is ready.</p>}
+      </div>
+      {phase === 'error' && <p className="tk-error" role="alert">{error}</p>}
+
+      <p className="tk-muted">
+        Last generated: {lastGenerated ? formatDateTimeIST(lastGenerated) : 'not yet'}
+      </p>
+    </main>
+  );
+}

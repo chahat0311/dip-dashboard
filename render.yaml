@@ -30,6 +30,8 @@ services:
         value: 'true'
       - key: CORS_ORIGIN
         sync: false   # the static site's URL, e.g. https://dip-web.onrender.com
+      - key: STORAGE_SIGNING_SECRET
+        generateValue: true   # signs ticket and export download links (S5.1, S2.1)
 
   - type: web
     name: dip-web

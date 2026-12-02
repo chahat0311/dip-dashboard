@@ -8,6 +8,7 @@ import { localFilesRouter } from './services/storage.js';
 import sprint5b from './routes/sprint5b.js';
 import { constraintsRouter } from './controllers/constraints.js';
 import { trackingRouter } from './controllers/tracking.js';
+import { createNotificationRouter } from './components/c7-notifications/index.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -24,6 +25,7 @@ export function createApp({
   // credentials: true lets the browser send the session cookie from the React app.
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
+  app.use('/api/v1/notifications', createNotificationRouter(pool));
 
   // T2 walking skeleton: proves React -> Express -> Postgres end to end.
   app.get('/health', async (_req, res) => {

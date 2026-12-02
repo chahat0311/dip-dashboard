@@ -5,6 +5,7 @@
 import express from 'express';
 import { pool, withTransaction } from '../db/index.js';
 import { requireRole } from '../middleware/accessControl.js';
+import { lockGroups, recheckConstraint } from '../services/constraintImpact.js';   // S6.2
 
 const db = { query: (text, params) => pool.query(text, params), withTransaction };
 
@@ -104,12 +105,13 @@ async function getConstraint(conn, id, { lock = false } = {}) {
 }
 
 async function logChange(conn, { id, action, userId, changes = {}, note = null }) {
-  await conn.query(
-    `INSERT INTO constraint_change_log (constraint_id, action, changed_by, changes, note) VALUES ($1, $2, $3, $4, $5)`,
+  const { rows: [log] } = await conn.query(
+    `INSERT INTO constraint_change_log (constraint_id, action, changed_by, changes, note) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [id, action, userId, JSON.stringify(changes), note]);
   await conn.query(
     `INSERT INTO admin_action_log (actor_id, action, target_type, target_id, detail) VALUES ($1, $2, 'constraint', $3, $4)`,
     [userId, `constraint.${action}`, String(id), JSON.stringify(action === 'withdrawn' ? { note } : changes)]);
+  return log.id;
 }
 
 const router = express.Router();
@@ -128,11 +130,13 @@ router.get('/', requireRole('rep', 'committee', 'fellow', 'head'), wrap(async (r
 router.post('/', canEdit, wrap(async (req, res) => {
   const c = clean(req.body || {});
   const row = await db.withTransaction(async (tx) => {
+    await lockGroups(tx);   // S6.2: same lock order as itinerary submission
     const { rows } = await tx.query(
       `INSERT INTO constraints (state, city, start_date, end_date, reason, set_by)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLS}`,
       [c.state, c.city, c.start_date, c.end_date, c.reason, req.user.id]);
-    await logChange(tx, { id: rows[0].id, action: 'created', userId: req.user.id, changes: c });
+    const changeId = await logChange(tx, { id: rows[0].id, action: 'created', userId: req.user.id, changes: c });
+    await recheckConstraint(tx, { before: null, after: rows[0], changeId });   // S6.2
     return rows[0];
   });
   res.status(201).json(row);
@@ -141,6 +145,7 @@ router.post('/', canEdit, wrap(async (req, res) => {
 router.patch('/:id', canEdit, wrap(async (req, res) => {
   const body = req.body || {};
   const row = await db.withTransaction(async (tx) => {
+    await lockGroups(tx);   // S6.2
     const current = await getConstraint(tx, req.params.id, { lock: true });
     if (current.status === 'withdrawn') throw conflict('A withdrawn constraint cannot be edited');
     const merged = clean({ ...current, ...Object.fromEntries(EDITABLE.filter((f) => f in body).map((f) => [f, body[f]])) });
@@ -150,7 +155,8 @@ router.patch('/:id', canEdit, wrap(async (req, res) => {
       `UPDATE constraints SET state = $2, city = $3, start_date = $4, end_date = $5, reason = $6, updated_at = now()
        WHERE id = $1 RETURNING ${COLS}`,
       [current.id, merged.state, merged.city, merged.start_date, merged.end_date, merged.reason]);
-    await logChange(tx, { id: current.id, action: 'edited', userId: req.user.id, changes });
+    const changeId = await logChange(tx, { id: current.id, action: 'edited', userId: req.user.id, changes });
+    await recheckConstraint(tx, { before: current, after: rows[0], changeId });   // S6.2
     return rows[0];
   });
   res.json(row);
@@ -159,12 +165,14 @@ router.patch('/:id', canEdit, wrap(async (req, res) => {
 router.post('/:id/withdraw', canEdit, wrap(async (req, res) => {
   const note = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) || null : null;
   const row = await db.withTransaction(async (tx) => {
+    await lockGroups(tx);   // S6.2
     const current = await getConstraint(tx, req.params.id, { lock: true });
     if (current.status === 'withdrawn') throw conflict('This constraint is already withdrawn');
     const { rows } = await tx.query(
       `UPDATE constraints SET status = 'withdrawn', withdrawn_at = now(), withdrawn_by = $2, updated_at = now()
        WHERE id = $1 RETURNING ${COLS}`, [current.id, req.user.id]);
-    await logChange(tx, { id: current.id, action: 'withdrawn', userId: req.user.id, note });
+    const changeId = await logChange(tx, { id: current.id, action: 'withdrawn', userId: req.user.id, note });
+    await recheckConstraint(tx, { before: current, after: rows[0], changeId });   // S6.2
     return rows[0];
   });
   res.json(row);
@@ -175,6 +183,33 @@ router.get('/:id/log', requireRole('committee', 'fellow', 'head'), wrap(async (r
   const { rows } = await db.query(
     `SELECT id, constraint_id, action, changed_by, changes, note, created_at
      FROM constraint_change_log WHERE constraint_id = $1 ORDER BY created_at, id`, [req.params.id]);
+  res.json(rows);
+}));
+
+// ---------- S6.2: read what a change affected ----------
+// Refusals are logged once by S7.2's auditDenials (no extra access_log insert here).
+
+// Itineraries a constraint affects (active or cleared). Head: all groups; committee and Fellow: assigned groups.
+router.get('/:id/impacts', requireRole('committee', 'fellow', 'head'), wrap(async (req, res) => {
+  await getConstraint(db, req.params.id);
+  const { rows } = await db.query(
+    `SELECT ci.*, i.group_id, i.status,
+            (SELECT max(n.created_at) FROM constraint_notifications n
+               JOIN constraint_change_log cl ON cl.id = n.change_id
+              WHERE cl.constraint_id = ci.constraint_id AND n.itinerary_id = ci.itinerary_id) AS notified_at
+       FROM constraint_impacts ci JOIN itineraries i ON i.id = ci.itinerary_id
+      WHERE ci.constraint_id = $1 AND i.status IN ('Pending review', 'Approved')
+        AND ($2::boolean OR EXISTS (SELECT 1 FROM group_assignments a WHERE a.group_id = i.group_id AND a.user_id = $3))
+      ORDER BY i.id`,
+    [req.params.id, req.user.role === 'head', req.user.id]);
+  res.json(rows);
+}));
+
+// The signed-in user's constraint notices, newest first. (Lives here until a general N1 inbox exists.)
+router.get('/notifications', requireRole('rep', 'fellow', 'committee', 'head'), wrap(async (req, res) => {
+  const { rows } = await db.query(
+    'SELECT id, itinerary_id, message, created_at FROM constraint_notifications WHERE user_id = $1 ORDER BY id DESC',
+    [req.user.id]);
   res.json(rows);
 }));
 

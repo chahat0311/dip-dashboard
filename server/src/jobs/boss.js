@@ -3,7 +3,7 @@
 // If pg-boss cannot start, enqueue() returns null and callers fall back to running the job inline (A3 3.5 fallback).
 import PgBoss from 'pg-boss';
 
-export const QUEUES = { ticketParse: 'ticket-parse', manifestExport: 'manifest-export' };
+export const QUEUES = { ticketParse: 'ticket-parse', manifestExport: 'manifest-export', geotagPurge: 'geotag-purge' };
 
 let boss = null;
 let starting = null;

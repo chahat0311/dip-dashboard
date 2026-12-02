@@ -9,3 +9,4 @@
 .dip-chip { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #e3f4e8; color: var(--good); white-space: nowrap; }
 .dip-chip.alert, .dip-notice.error { background: #fde7e7; color: var(--bad); }
 .dip-notice { padding: 10px 12px; border-radius: 6px; }
+.dip-notice.success { background: #e3f4e8; color: var(--good); }

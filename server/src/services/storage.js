@@ -9,10 +9,13 @@ import express from 'express';
 
 const DRIVER = process.env.STORAGE_DRIVER ?? 'local';
 const LOCAL_DIR = path.resolve(process.env.STORAGE_LOCAL_DIR ?? './storage');
-const KEY_RE = /^(tickets|exports)\/[0-9a-f-]{36}\.(pdf|xlsx)$/;
+const KEY_RE = /^(?:(?:tickets|exports)\/[0-9a-f-]{36}\.(?:pdf|xlsx)|photos\/[0-9a-f-]{36}\.(?:jpg|png|webp))$/; // photos: S1.3, purged by S7.4
 const TYPES = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
 };
 
 export const newKey = (prefix, ext) => `${prefix}/${crypto.randomUUID()}.${ext}`;

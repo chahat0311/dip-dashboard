@@ -8,6 +8,7 @@ import { localFilesRouter } from './services/storage.js';
 import sprint5b from './routes/sprint5b.js';
 import { constraintsRouter } from './controllers/constraints.js';
 import { trackingRouter } from './controllers/tracking.js';
+import { createRetentionRouter } from './controllers/retention.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -53,6 +54,7 @@ export function createApp({
   app.use('/api/v1', sprint5b);                                                  // S5.1, S5.2, S2.1
   app.use('/api/v1/constraints', constraintsRouter);                             // S6.1
   app.use('/api/v1', trackingRouter);                                            // S1.1, S1.2
+  app.use('/api/v1', createRetentionRouter({ pool }));                           // S7.4
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });

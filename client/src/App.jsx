@@ -12,6 +12,7 @@ import TicketsPage from './pages/rep/TicketsPage.jsx';
 import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx';
 import ExportPage from './pages/warden/ExportPage.jsx';
 import TrackingMap from './pages/committee/TrackingMap.jsx';
+import RetentionPage from './pages/head/RetentionPage.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -63,7 +64,10 @@ const NAV = {
   rep: [['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets']],
   committee: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets']],
   fellow: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets']],
-  head: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets'], ['/warden/export', 'Manifest export']],
+  head: [
+    ['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets'], ['/warden/export', 'Manifest export'],
+    ['/head/retention', 'Data retention'],
+  ],
   warden: [['/warden/export', 'Manifest export']],
 };
 
@@ -135,6 +139,7 @@ export default function App() {
           </>
         )}
         {['warden', 'head'].includes(user.role) && <Route path="/warden/export" element={<ExportPage />} />}
+        {user.role === 'head' && <Route path="/head/retention" element={<RetentionPage />} />}
         {/* Anything else goes to the role's first page. */}
         <Route path="*" element={<Navigate to={(NAV[user.role] || [['/']])[0][0]} replace />} />
       </Routes>

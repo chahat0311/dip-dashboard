@@ -33,6 +33,10 @@ export function createApi(fetchImpl = (...args) => fetch(...args), base = `${api
     listItineraries: (groupId) => call(`/groups/${groupId}/itineraries`),
     getItinerary: (id) => call(`/itineraries/${id}`),
     submitItinerary: (groupId, legs) => call(`/groups/${groupId}/itineraries`, { method: 'POST', body: { legs } }),
+    // S7.4 geotag retention (Head only)
+    retentionRuns: () => call('/ops/retention'),
+    geotagPurgePreview: () => call('/ops/retention/geotags/preview'),
+    purgeGeotagsNow: () => call('/ops/retention/geotags', { method: 'POST', body: {} }),
   };
 }
 

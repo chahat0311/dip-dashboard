@@ -12,6 +12,7 @@ import TicketsPage from './pages/rep/TicketsPage.jsx';
 import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx';
 import ExportPage from './pages/warden/ExportPage.jsx';
 import TrackingMap from './pages/committee/TrackingMap.jsx';
+import NotificationBell from './components/notifications/NotificationBell.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -84,6 +85,7 @@ function Shell({ user, onSignOut, children }) {
           {(NAV[user.role] || []).map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
         </nav>
         <span className="who">{user.name} · {ROLE_LABELS[user.role]}</span>
+        {user.role !== 'warden' && <NotificationBell />}
         <button type="button" onClick={onSignOut}>Sign out</button>
       </header>
       <main className="page wide-page">{children}</main>

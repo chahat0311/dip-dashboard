@@ -127,6 +127,9 @@ function LegEditor({ leg, seq, errors, canRemove, onChange, onRemove }) {
 }
 
 function AutoCheckPanel({ checks, status }) {
+  if (status === 'Running') {
+    return <section className="card" aria-live="polite"><h2>Checking your itinerary…</h2></section>;
+  }
   if (!checks?.length) return null;
   const failed = checks.filter((c) => !c.passed);
   return (
@@ -200,6 +203,20 @@ export default function ItineraryPage({ user, onExpired }) {
       });
     return () => { cancelled = true; };
   }, [groupId, onExpired]);
+
+  // W1: the check runs on the background worker, so look again every 2 s until it has a result.
+  const checkingId = current?.itinerary?.auto_check_status === 'Running' ? current.itinerary.id : null;
+  useEffect(() => {
+    if (!checkingId) return undefined;
+    const timer = setInterval(() => {
+      api.getItinerary(checkingId).then((detail) => {
+        if (detail.itinerary.auto_check_status === 'Running') return;
+        setCurrent(detail);
+        setErrors(failedCheckMap(detail.auto_checks));
+      }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [checkingId]);
 
   const updateLeg = (i, patch) => setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const addLeg = () => setLegs((ls) => [...ls, emptyLeg(ls.at(-1))]);

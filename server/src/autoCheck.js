@@ -22,15 +22,19 @@ function result(rule, passed, reason, { field = null, leg_seq = null } = {}) {
   return { rule, field, leg_seq, passed, reason };
 }
 
-// Does a constraint (state, optional city, date range) cover this place at this moment?
+// Constraint dates are calendar days. Compare them with the leg's day in India time,
+// so a train arriving at 00:15 IST on the first restricted day is caught on any server.
+const istDay = (when) => new Date(new Date(when).getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
+const pad = (n) => String(n).padStart(2, '0');
+// Postgres DATE values arrive as local-midnight Dates; text dates as 'YYYY-MM-DD'.
+const dayOf = (v) => (v instanceof Date ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}` : String(v).slice(0, 10));
+
+// Does a constraint (state, optional city, date range) cover this place on this day? Both ends inclusive.
 function constraintHits(c, state, city, when) {
   if (!same(c.state, state)) return false;
   if (c.city && !same(c.city, city)) return false;
-  const day = new Date(when);
-  const start = c.start_date ? new Date(c.start_date) : null;
-  const end = c.end_date ? new Date(c.end_date) : null;
-  if (end) end.setUTCHours(23, 59, 59, 999); // end date is inclusive
-  return (!start || day >= start) && (!end || day <= end);
+  const day = istDay(when);
+  return (!c.start_date || day >= dayOf(c.start_date)) && (!c.end_date || day <= dayOf(c.end_date));
 }
 
 function describeConstraint(c) {

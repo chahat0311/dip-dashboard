@@ -1,0 +1,11 @@
+.dip-page { display: grid; gap: 12px; }
+.dip-page h2, .dip-hint { margin: 0; }
+.dip-hint { color: #555; }
+.dip-map { width: 100%; height: min(60vh, 520px); min-height: 320px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; }
+.dip-table-wrap { overflow-x: auto; }
+.dip-table { width: 100%; border-collapse: collapse; background: #fff; }
+.dip-table th, .dip-table td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.dip-row-alert { background: #fff1f0; }
+.dip-chip { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #e3f4e8; color: var(--good); white-space: nowrap; }
+.dip-chip.alert, .dip-notice.error { background: #fde7e7; color: var(--bad); }
+.dip-notice { padding: 10px 12px; border-radius: 6px; }

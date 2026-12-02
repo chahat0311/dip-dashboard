@@ -11,6 +11,7 @@ import ItineraryPage from './ItineraryPage.jsx';
 import TicketsPage from './pages/rep/TicketsPage.jsx';
 import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx';
 import ExportPage from './pages/warden/ExportPage.jsx';
+import TrackingMap from './pages/committee/TrackingMap.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -60,9 +61,9 @@ function HealthPage() {
 // Pages each role can open (A2: separate portals per role). The server still checks every request.
 const NAV = {
   rep: [['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets']],
-  committee: [['/committee/tickets', 'Tickets']],
-  fellow: [['/committee/tickets', 'Tickets']],
-  head: [['/committee/tickets', 'Tickets'], ['/warden/export', 'Manifest export']],
+  committee: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets']],
+  fellow: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets']],
+  head: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets'], ['/warden/export', 'Manifest export']],
   warden: [['/warden/export', 'Manifest export']],
 };
 
@@ -128,7 +129,10 @@ export default function App() {
           </>
         )}
         {['committee', 'fellow', 'head'].includes(user.role) && (
-          <Route path="/committee/tickets" element={<TicketVerificationPage />} />
+          <>
+            <Route path="/committee/tracking" element={<TrackingMap />} />
+            <Route path="/committee/tickets" element={<TicketVerificationPage />} />
+          </>
         )}
         {['warden', 'head'].includes(user.role) && <Route path="/warden/export" element={<ExportPage />} />}
         {/* Anything else goes to the role's first page. */}

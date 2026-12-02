@@ -1,5 +1,6 @@
 // S4.1: rep fills in the itinerary form and submits it; status becomes Pending review.
 // S4.2: the auto-check (autoCheck.js) runs on every submission and its results are stored.
+// W1: it runs on the background worker; the page shows "Checking…" until it is done.
 // A3 endpoints:
 //   POST /groups/:gid/itineraries     Rep (own group): submit a new version
 //   GET  /groups/:gid/itineraries     all versions for a group
@@ -9,6 +10,7 @@
 import { Router } from 'express';
 import { requireUser } from './authController.js';
 import { autoCheck } from './autoCheck.js';
+import { enqueue, jobsOf, QUEUES } from './jobs/boss.js';
 
 // ---------- Input validation (S4.1) ----------
 // Only allowlisted fields are kept. Anything that cannot be stored at all is refused with 422
@@ -137,9 +139,9 @@ export function createItineraryRepos(pool) {
         );
         return rows;
       },
-      // One transaction: supersede the live version, insert the new one with its legs,
-      // store the auto-check results and set Passed or Failed.
-      async submit({ groupId, userId, legs, checks }) {
+      // One transaction: supersede the live version and insert the new one with its legs.
+      // The auto-check result comes later (saveChecks), so it starts as 'Running'.
+      async submit({ groupId, userId, legs }) {
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
@@ -154,13 +156,12 @@ export function createItineraryRepos(pool) {
           }
           if (live) await client.query(`UPDATE itineraries SET status = 'Superseded' WHERE id = $1`, [live.id]);
 
-          const passed = checks.every((c) => c.passed);
           const { rows: [itinerary] } = await client.query(
             `INSERT INTO itineraries (group_id, version, status, auto_check_status, submitted_by)
              VALUES ($1, (SELECT COALESCE(MAX(version), 0) + 1 FROM itineraries WHERE group_id = $1),
-                     'Pending review', $2, $3)
+                     'Pending review', 'Running', $2)
              RETURNING ${ITINERARY_COLUMNS}`,
-            [groupId, passed ? 'Passed' : 'Failed', userId],
+            [groupId, userId],
           );
           for (const [i, leg] of legs.entries()) {
             await client.query(
@@ -169,13 +170,6 @@ export function createItineraryRepos(pool) {
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
               [itinerary.id, i + 1, leg.from_state, leg.from_city, leg.from_station, leg.to_state,
                 leg.to_city, leg.to_station, leg.mode, leg.train_no, leg.depart_at, leg.arrive_at],
-            );
-          }
-          for (const c of checks) {
-            await client.query(
-              `INSERT INTO auto_check_results (itinerary_id, rule, field, leg_seq, passed, reason)
-               VALUES ($1, $2, $3, $4, $5, $6)`,
-              [itinerary.id, c.rule, c.field, c.leg_seq, c.passed, c.reason],
             );
           }
           await client.query('COMMIT');
@@ -187,8 +181,51 @@ export function createItineraryRepos(pool) {
           client.release();
         }
       },
+      // Stores the result once. If the job runs twice, the second run changes nothing.
+      async saveChecks(itineraryId, checks) {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const { rowCount } = await client.query(
+            `UPDATE itineraries SET auto_check_status = $2 WHERE id = $1 AND auto_check_status = 'Running'`,
+            [itineraryId, checks.every((c) => c.passed) ? 'Passed' : 'Failed'],
+          );
+          if (rowCount) {
+            for (const c of checks) {
+              await client.query(
+                `INSERT INTO auto_check_results (itinerary_id, rule, field, leg_seq, passed, reason)
+                 VALUES ($1, $2, $3, $4, $5, $6)`,
+                [itineraryId, c.rule, c.field, c.leg_seq, c.passed, c.reason],
+              );
+            }
+          }
+          await client.query('COMMIT');
+        } catch (err) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw err;
+        } finally {
+          client.release();
+        }
+      },
     },
   };
+}
+
+// ---------- W1: the auto-check job ----------
+
+// Runs the five rules on a saved itinerary and stores the result.
+export async function runItineraryCheck(repos, itineraryId, now = new Date()) {
+  const legs = await repos.itineraries.legs(itineraryId);
+  const constraints = await repos.constraints.listActive();
+  await repos.itineraries.saveChecks(itineraryId, autoCheck(legs, { constraints, now }));
+}
+
+// Called by the worker process (worker.js).
+export async function registerItineraryCheckWorker(boss, pool) {
+  const repos = createItineraryRepos(pool);
+  await boss.work(QUEUES.itineraryCheck, { pollingIntervalSeconds: 1 }, async (arg) => {
+    for (const job of jobsOf(arg)) await runItineraryCheck(repos, job.data.itineraryId);
+  });
 }
 
 // ---------- Routes ----------
@@ -231,15 +268,17 @@ export function itineraryRoutes({ repos, now = () => new Date() }) {
     if (errors.length) {
       return res.status(422).json({ error: { code: 'validation', message: 'Please fix the highlighted fields.', fields: errors } });
     }
-    const constraints = await repos.constraints.listActive();
-    const checks = autoCheck(legs, { constraints, now: now() });
-    const result = await repos.itineraries.submit({ groupId, userId: req.user.id, legs, checks });
+    const result = await repos.itineraries.submit({ groupId, userId: req.user.id, legs });
     if (result.conflict) {
       return res.status(409).json({
         error: { code: 'already_approved', message: 'Your itinerary is already approved, so it cannot be resubmitted.' },
       });
     }
-    res.status(201).json(await details(result.itinerary));
+    // Hand the check to the worker. If the queue is down, run it here instead (A3 3.5 fallback).
+    const id = result.itinerary.id;
+    const queued = await enqueue(QUEUES.itineraryCheck, { itineraryId: id });
+    if (!queued) await runItineraryCheck(repos, id, now());
+    res.status(201).json(await details((await repos.itineraries.findById(id)) ?? result.itinerary));
   });
 
   router.get('/groups/:gid/itineraries', requireUser, async (req, res) => {

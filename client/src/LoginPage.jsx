@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { accountErrorMessage } from './itineraryHelpers.js';
+import flameLogo from './assets/flame-logo.png';
 
 // Logo, product name, one action (Sign in with Google), roster rule stated up front.
 export function LoginPage({ expired, onSignedIn }) {
@@ -31,7 +32,7 @@ export function LoginPage({ expired, onSignedIn }) {
   return (
     <main className="login">
       <div className="login-card">
-        <div className="logo" aria-hidden="true">DIP</div>
+        <img className="login-logo" src={flameLogo} alt="FLAME University" />
         <h1>DIP Dashboard</h1>
         <p className="subtitle">Discover India Project</p>
         {expired && <p className="error" role="alert">Your session expired. Please sign in again.</p>}

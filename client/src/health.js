@@ -1,7 +1,10 @@
 // Thin helpers for the walking-skeleton health page. Kept free of React so they are easy to unit test.
 
-export function apiBaseUrl(raw = import.meta.env.VITE_API_URL) {
-  return (raw || 'http://localhost:3000').replace(/\/+$/, '');
+// The API's address. In a production build with no VITE_API_URL it is '' (same site): the host (Netlify)
+// passes /api/* and /health through to the API, so cookies stay first-party and every page uses one address.
+// In development it falls back to the local API.
+export function apiBaseUrl(raw = import.meta.env.VITE_API_URL, dev = import.meta.env.DEV) {
+  return (raw || (dev ? 'http://localhost:3000' : '')).replace(/\/+$/, '');
 }
 
 export async function fetchHealth(fetchImpl = fetch, base = apiBaseUrl()) {

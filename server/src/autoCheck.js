@@ -45,7 +45,7 @@ function describeConstraint(c) {
   return `${where} is restricted${dates}${c.reason ? ` (${c.reason})` : ''}`;
 }
 
-export function autoCheck(legs, { constraints = [], now = new Date() } = {}) {
+export function autoCheck(legs, { constraints = [], now = new Date(), stays = [] } = {}) {
   const out = [];
 
   // 1. Mandatory fields: train legs need both stations so tickets can be cross-checked later (US5).
@@ -120,5 +120,45 @@ export function autoCheck(legs, { constraints = [], now = new Date() } = {}) {
       : 'No active travel constraints.'));
   }
 
+  out.push(...checkStays(legs, stays));
+  return out;
+}
+
+// 6. Stays fit the travel (dates are calendar days in India time):
+//    the stay is in a place a leg goes to, the group arrives on the check-in day (not after it, which wastes
+//    a booked night, and not before it, which leaves a night with nowhere to sleep), leaves no later than
+//    check-out, and two stays do not overlap.
+const showDay = (d) => d.split('-').reverse().join('/');
+
+export function checkStays(legs, stays) {
+  const out = [];
+  const fail = (seq, field, reason) => out.push(result('stays', false, `Stay ${seq}: ${reason}`, { field: `s${seq}.${field}` }));
+  stays.forEach((st, i) => {
+    const seq = i + 1;
+    if (st.check_out <= st.check_in) return fail(seq, 'check_out', 'Check-out must be after check-in.');
+    const arrivals = legs.filter((l) => same(l.to_city, st.city) && same(l.to_state, st.state));
+    if (!arrivals.length) return fail(seq, 'city', `No leg of the trip arrives in ${st.city}.`);
+    // the arrival that belongs to this stay: the last one on or before check-out
+    const arrival = arrivals.filter((l) => istDay(l.arrive_at) <= st.check_out).at(-1) || arrivals[0];
+    const arrived = istDay(arrival.arrive_at);
+    if (arrived > st.check_in) {
+      return fail(seq, 'check_in', `Booked from ${showDay(st.check_in)}, but you arrive in ${st.city} on ${showDay(arrived)}.`);
+    }
+    if (arrived < st.check_in) {
+      return fail(seq, 'check_in', `You arrive in ${st.city} on ${showDay(arrived)}, but the stay starts on ${showDay(st.check_in)}. Nothing is booked for that night.`);
+    }
+    const leaving = legs.find((l) => same(l.from_city, st.city) && same(l.from_state, st.state) && new Date(l.depart_at) > new Date(arrival.arrive_at));
+    if (leaving && istDay(leaving.depart_at) > st.check_out) {
+      return fail(seq, 'check_out', `You leave ${st.city} on ${showDay(istDay(leaving.depart_at))}, but check out on ${showDay(st.check_out)}. Nothing is booked for the nights in between.`);
+    }
+    return null;
+  });
+  const sorted = stays.map((st, i) => ({ ...st, seq: i + 1 })).sort((a, b) => (a.check_in < b.check_in ? -1 : 1));
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].check_in < sorted[i - 1].check_out) {
+      fail(sorted[i].seq, 'check_in', `Overlaps with stay ${sorted[i - 1].seq}.`);
+    }
+  }
+  if (!out.length) out.push(result('stays', true, stays.length ? 'Every stay matches your travel dates.' : 'No stays added yet.'));
   return out;
 }

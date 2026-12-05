@@ -3,7 +3,7 @@
 //   /account-error   S7.1 refused sign-in
 //   anything else    Login if signed out; otherwise the portal for the user's role
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './api.js';
 import { apiBaseUrl, describeHealth, fetchHealth } from './health.js';
 import { AccountErrorPage, LoginPage } from './LoginPage.jsx';
@@ -13,6 +13,13 @@ import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx
 import ExportPage from './pages/warden/ExportPage.jsx';
 import TrackingMap from './pages/committee/TrackingMap.jsx';
 import NotificationBell from './components/notifications/NotificationBell.jsx';
+import PastProjectsPage from './pages/past-projects/PastProjectsPage.jsx';
+import flameLogo from './assets/flame-logo.png';
+import BackButton from './components/ui/BackButton.jsx';
+import PlacesPage from './pages/PlacesPage.jsx';
+import HomePage from './pages/HomePage.jsx';
+import GroupsPage from './pages/groups/GroupsPage.jsx';
+import GroupDetailPage from './pages/groups/GroupDetailPage.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -60,26 +67,33 @@ function HealthPage() {
 }
 
 // Pages each role can open (A2: separate portals per role). The server still checks every request.
+// The map lives on the Home page (and opens full-size from "Show on map"), so it is not a menu item.
+const HOME = ['/home', 'Home'];
+const STAFF_NAV = [HOME, ['/groups', 'Groups'], ['/committee/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']];
 const NAV = {
-  rep: [['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets']],
-  committee: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets']],
-  fellow: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets']],
-  head: [['/committee/tracking', 'Tracking'], ['/committee/tickets', 'Tickets'], ['/warden/export', 'Manifest export']],
-  warden: [['/warden/export', 'Manifest export']],
+  rep: [HOME, ['/my-group', 'My group'], ['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']],
+  committee: STAFF_NAV,
+  head: [...STAFF_NAV, ['/warden/export', 'Manifest export']],
+  warden: [HOME, ['/warden/export', 'Manifest export']],
 };
+const STAFF = ['committee', 'head'];
 
 const ROLE_LABELS = {
-  rep: 'Group Rep', committee: 'Committee member', fellow: 'DIP Fellow', head: 'Head of DIP', warden: 'Warden',
+  rep: 'Group Rep', committee: 'Committee member', head: 'Head of DIP', warden: 'Warden',
 };
 
 function Shell({ user, onSignOut, children }) {
+  const { pathname } = useLocation();
   const scope = user.role === 'rep' ? `${user.group.code} workspace`
     : user.role === 'head' ? 'All groups'
       : user.role === 'warden' ? 'Approved itineraries only' : 'Assigned groups only';
   return (
     <div className="shell">
       <header className="topbar">
-        <strong>DIP Dashboard</strong>
+        <NavLink to="/home" className="brand" aria-label="DIP Dashboard home">
+          <span className="logo-plate"><img src={flameLogo} alt="FLAME University" /></span>
+          <strong>DIP Dashboard</strong>
+        </NavLink>
         <span className="scope">{scope}</span>
         <nav className="nav">
           {(NAV[user.role] || []).map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
@@ -88,7 +102,10 @@ function Shell({ user, onSignOut, children }) {
         {user.role !== 'warden' && <NotificationBell />}
         <button type="button" onClick={onSignOut}>Sign out</button>
       </header>
-      <main className="page wide-page">{children}</main>
+      <main className="page wide-page">
+        {pathname !== '/home' && <BackButton fallback="/home" />}
+        {children}
+      </main>
     </div>
   );
 }
@@ -128,15 +145,21 @@ export default function App() {
           <>
             <Route path="/rep/itinerary" element={<ItineraryPage user={user} onExpired={onExpired} />} />
             <Route path="/rep/tickets" element={<TicketsPage />} />
+            <Route path="/my-group" element={<GroupDetailPage user={user} groupId={user.group_id} />} />
           </>
         )}
-        {['committee', 'fellow', 'head'].includes(user.role) && (
+        {STAFF.includes(user.role) && (
           <>
             <Route path="/committee/tracking" element={<TrackingMap />} />
             <Route path="/committee/tickets" element={<TicketVerificationPage />} />
+            <Route path="/groups" element={<GroupsPage />} />
+            <Route path="/groups/:id" element={<GroupDetailPage user={user} />} />
           </>
         )}
         {['warden', 'head'].includes(user.role) && <Route path="/warden/export" element={<ExportPage />} />}
+        {user.role !== 'warden' && <Route path="/past-projects" element={<PastProjectsPage />} />}
+        {user.role !== 'warden' && <Route path="/places" element={<PlacesPage user={user} />} />}
+        <Route path="/home" element={<HomePage user={user} />} />
         {/* Anything else goes to the role's first page. */}
         <Route path="*" element={<Navigate to={(NAV[user.role] || [['/']])[0][0]} replace />} />
       </Routes>

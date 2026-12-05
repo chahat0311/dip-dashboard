@@ -117,8 +117,13 @@ export async function deleteManualFlags(db, ticketId) {
   await db.query("DELETE FROM ticket_checks WHERE ticket_id = $1 AND rule_code = 'MANUAL_FLAG'", [ticketId]);
 }
 
+// Ticket filter on the committee Tickets page -> review_status values it covers.
+export const REVIEW_FILTERS = {
+  awaiting: ['unreviewed'], approved: ['verified'], needs_change: ['flagged'], unapproved: ['unreviewed', 'flagged'],
+};
+
 /** Committee / Fellow / Head table (MEN-08). groupIds === null means all groups. Cursor = last ticket id. */
-export async function listForReview(db, { groupIds, groupId, flaggedOnly, limit, cursor }) {
+export async function listForReview(db, { groupIds, groupId, flaggedOnly, status, limit, cursor }) {
   const where = [];
   const params = [];
   const add = (sql, value) => {
@@ -128,6 +133,7 @@ export async function listForReview(db, { groupIds, groupId, flaggedOnly, limit,
   if (groupIds) add('i.group_id = ANY(?::int[])', groupIds);
   if (groupId) add('i.group_id = ?', groupId);
   if (flaggedOnly) where.push("t.review_status = 'flagged'");
+  if (REVIEW_FILTERS[status]) add('t.review_status = ANY(?::text[])', REVIEW_FILTERS[status]);
   if (cursor) add('t.id < ?', cursor);
   params.push(limit + 1);
 
@@ -145,6 +151,26 @@ export async function listForReview(db, { groupIds, groupId, flaggedOnly, limit,
       ORDER BY t.id DESC
       LIMIT $${params.length}`,
     params,
+  );
+  return rows;
+}
+
+/** Legs of each group's current itinerary that have no ticket yet ("Not submitted" filter). */
+export async function listMissingTickets(db, { groupIds, groupId }) {
+  const { rows } = await db.query(
+    `SELECT l.id AS leg_id, l.seq AS leg_seq, l.mode AS leg_mode, l.train_no AS leg_train_no,
+            l.from_city AS leg_from_city, l.from_station AS leg_from_station,
+            l.to_city AS leg_to_city, l.to_station AS leg_to_station, l.depart_at AS leg_depart_at,
+            g.id AS group_id, g.code AS group_code, g.title AS group_title
+       FROM itineraries i
+       JOIN groups g ON g.id = i.group_id
+       JOIN itinerary_legs l ON l.itinerary_id = i.id
+      WHERE i.status <> 'Superseded'
+        AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.leg_id = l.id)
+        AND ($1::int[] IS NULL OR i.group_id = ANY($1::int[]))
+        AND ($2::int IS NULL OR i.group_id = $2)
+      ORDER BY g.code, l.seq`,
+    [groupIds, groupId],
   );
   return rows;
 }

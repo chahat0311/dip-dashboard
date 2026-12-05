@@ -1,5 +1,6 @@
-# Render Blueprint: one Postgres, the Express API, and the React static site.
-# In Render: New > Blueprint > pick this repo. Fill the two "sync: false" values when asked.
+# Render Blueprint: one Postgres and the Express API. The React client is hosted on Netlify (netlify.toml),
+# which passes /api/* through to this API. In Render: New > Blueprint > pick this repo, and fill the
+# "sync: false" values when asked (docs/deploy.md has the full steps).
 databases:
   - name: dip-db
     plan: free
@@ -16,12 +17,16 @@ services:
     rootDir: server
     buildCommand: npm ci
     # Migrations run on every start (they skip what is already applied).
-    # Seed runs only while SEED_ON_START is true; set it to false before real data goes in.
-    startCommand: npm run migrate && if [ "$SEED_ON_START" = "true" ]; then npm run seed; fi && npm start
+    # While SEED_ON_START is true it also loads the test roster and the past projects spreadsheet
+    # (both safe to run again). Set it to false before real data goes in.
+    # The API also works through background jobs (ticket reading, Excel exports), so no separate worker is needed.
+    startCommand: npm run migrate && if [ "$SEED_ON_START" = "true" ]; then npm run seed && npm run seed:past-projects; fi && npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: '20'
+      - key: NODE_ENV
+        value: production   # secure cookies; the local-testing email login is switched off
       - key: DATABASE_URL
         fromDatabase:
           name: dip-db
@@ -29,10 +34,19 @@ services:
       - key: SEED_ON_START
         value: 'true'
       - key: CORS_ORIGIN
-        sync: false   # the static site's URL, e.g. https://dip-web.onrender.com
+        sync: false   # the Netlify site's address, e.g. https://dip-dashboard.netlify.app
+      - key: CLIENT_URL
+        sync: false   # the same Netlify address: where Google sign-in returns to
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false   # https://<your-site>.netlify.app/api/v1/auth/google/callback
       - key: STORAGE_SIGNING_SECRET
         generateValue: true   # signs ticket and export download links (S5.1, S2.1)
 
+  # Optional second copy of the client on Render. The Netlify site is the main one.
   - type: web
     name: dip-web
     runtime: static

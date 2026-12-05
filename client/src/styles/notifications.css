@@ -1,9 +1,9 @@
 /* N1 / REP-14 in-app notifications. All classes are prefixed nf- so nothing else is affected. */
 .nf-bell { position: relative; }
 .nf-bell__btn { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border-radius: 99px; border: 1px solid transparent; background: none; color: var(--accent); }
-.nf-bell__btn:hover, .nf-bell__btn[aria-expanded="true"] { background: #eef2f8; }
+.nf-bell__btn:hover, .nf-bell__btn[aria-expanded="true"] { background: var(--navy-soft); }
 .nf-bell__btn:focus-visible, .nf-item__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.nf-badge { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: var(--bad); color: #fff; font-size: .72rem; font-weight: 700; line-height: 18px; text-align: center; }
+.nf-badge { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 99px; background: var(--orange); color: #fff; font-size: .72rem; font-weight: 700; line-height: 18px; text-align: center; }
 
 .nf-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 360px; max-width: calc(100vw - 24px); background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
 .nf-panel__head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
@@ -20,7 +20,7 @@
 .nf-item { border-bottom: 1px solid var(--line); }
 .nf-item:last-child { border-bottom: 0; }
 .nf-item__btn { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; text-align: left; }
-.nf-item.is-unread { background: #f1f6fd; }
+.nf-item.is-unread { background: var(--navy-soft); }
 .nf-item.is-unread .nf-body { font-weight: 600; }
 .nf-item:not(.is-unread) .nf-item__btn { cursor: default; color: #555; }
 .nf-dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: transparent; }

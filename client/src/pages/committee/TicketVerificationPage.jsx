@@ -1,14 +1,23 @@
 // MEN-08 Committee > Tickets (committee, Fellow, Head). Route: <Route path="/committee/tickets" element={<TicketVerificationPage />} />
 // Uses GET /tickets (added for this table); the server already limits rows to the caller's assigned groups.
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { listReviewTickets } from '../../api/tickets.js';
 import { ParseBadge, ReviewBadge } from '../../components/tickets/StatusBadge.jsx';
 import { formatDateTimeIST } from '../../lib/format.js';
 import '../../styles/tickets.css';
 import TicketDetailDrawer from './TicketDetailDrawer.jsx';
 
+const FILTERS = [
+  ['', 'All submitted'], ['awaiting', 'Submitted, needs approval'], ['approved', 'Approved'],
+  ['needs_change', 'Needs change'], ['unapproved', 'Not yet approved'], ['not_submitted', 'Not submitted'],
+];
+
 export default function TicketVerificationPage() {
-  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const status = params.get('status') || '';
+  const groupId = params.get('group') || '';
+  const setFilter = (next) => setParams(Object.fromEntries(Object.entries({ status, group: groupId, ...next }).filter(([, v]) => v)));
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,7 +28,7 @@ export default function TicketVerificationPage() {
     setLoading(true);
     setError('');
     try {
-      const page = await listReviewTickets({ flaggedOnly, cursor: from });
+      const page = await listReviewTickets({ status, groupId, cursor: from });
       setItems((prev) => (append ? [...prev, ...page.items] : page.items));
       setCursor(page.next_cursor);
     } catch (err) {
@@ -27,7 +36,7 @@ export default function TicketVerificationPage() {
     } finally {
       setLoading(false);
     }
-  }, [flaggedOnly]);
+  }, [status, groupId]);
 
   // Start the first load from a callback, not synchronously inside the effect (react-hooks lint rule).
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
@@ -40,11 +49,19 @@ export default function TicketVerificationPage() {
           <p className="tk-muted">Mismatched dates, times, stations and short connections are flagged in red.</p>
         </div>
         <label className="tk-toggle">
-          <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
-          <span>Show: Flagged only</span>
+          <span>Show</span>
+          <select value={status} onChange={(e) => setFilter({ status: e.target.value })}>
+            {FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
         </label>
       </header>
 
+      {groupId && (
+        <p className="tk-muted">
+          Showing one group{items[0] ? `: ${items[0].group.code} ${items[0].group.title}` : ''}.{' '}
+          <button type="button" className="tk-link" onClick={() => setFilter({ group: '' })}>Show all groups</button>
+        </p>
+      )}
       {error && <p className="tk-error" role="alert">{error}</p>}
 
       <div className="tk-scroll">
@@ -53,7 +70,7 @@ export default function TicketVerificationPage() {
             <tr><th>Group</th><th>Leg</th><th>Train</th><th>Ticket</th><th>Review</th><th>Problems</th><th>Uploaded</th></tr>
           </thead>
           <tbody>
-            {items.map((it) => (
+            {items.map((it) => (it.ticket ? (
               <tr key={it.ticket.id} className={it.red_count > 0 || it.ticket.review_status === 'flagged' ? 'is-red' : ''}>
                 <th scope="row">
                   <button type="button" className="tk-link" onClick={() => setSelected(it)}>{it.group.title ?? it.group.code}</button>
@@ -65,11 +82,18 @@ export default function TicketVerificationPage() {
                 <td>{it.red_count > 0 ? `${it.red_count} to check` : 'None'}</td>
                 <td>{formatDateTimeIST(it.ticket.created_at)}</td>
               </tr>
-            ))}
+            ) : (
+              <tr key={`leg-${it.leg.id}`}>
+                <th scope="row">{it.group.title ?? it.group.code}</th>
+                <td>{`Leg ${it.leg.seq}: ${it.leg.from} to ${it.leg.to}`}</td>
+                <td>{it.leg.train_no ?? ''}</td>
+                <td colSpan={4}>Not submitted</td>
+              </tr>
+            )))}
           </tbody>
         </table>
         {!loading && items.length === 0 && (
-          <p className="tk-empty">{flaggedOnly ? 'No flagged tickets. Turn off the filter to see every ticket.' : 'No tickets have been uploaded for your groups yet.'}</p>
+          <p className="tk-empty">{status ? 'No tickets match this filter.' : 'No tickets have been uploaded for your groups yet.'}</p>
         )}
       </div>
 

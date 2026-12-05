@@ -45,6 +45,7 @@ function createFakeRepos() {
   const itineraries = [];
   const legs = new Map();
   const checks = new Map();
+  const stays = new Map();
   const state = { accessLog: [], users, sessions, itineraries, assignments, constraints: [] };
 
   const userRow = (u) => {
@@ -91,9 +92,9 @@ function createFakeRepos() {
       async findById(id) { return itineraries.find((i) => i.id === id) || null; },
       async legs(id) { return legs.get(id) || []; },
       async checks(id) { return checks.get(id) || []; },
-      async submit({ groupId, legs: newLegs, checks: newChecks }) {
+      async stays(id) { return stays.get(id) || []; },
+      async submit({ groupId, legs: newLegs, stays: newStays = [], checks: newChecks }) {
         const live = itineraries.find((i) => i.group_id === groupId && i.status !== 'Superseded');
-        if (live?.status === 'Approved') return { conflict: 'already_approved' };
         if (live) live.status = 'Superseded';
         const version = itineraries.filter((i) => i.group_id === groupId).length + 1;
         const itinerary = {
@@ -104,6 +105,7 @@ function createFakeRepos() {
         itineraries.push(itinerary);
         legs.set(itinerary.id, newLegs.map((l, i) => ({ seq: i + 1, ...l })));
         checks.set(itinerary.id, newChecks);
+        stays.set(itinerary.id, newStays.map((st, i) => ({ seq: i + 1, ...st })));
         return { itinerary };
       },
     },
@@ -312,7 +314,20 @@ describe('autoCheck (S4.2)', () => {
     const checks = autoCheck(validateItinerary({ legs: goodLegs() }).legs, { now: NOW });
     assert.deepEqual(failures(checks), []);
     assert.deepEqual(checks.map((c) => c.rule),
-      ['mandatory_fields', 'future_dates', 'time_order', 'continuity', 'constraints']);
+      ['mandatory_fields', 'future_dates', 'time_order', 'continuity', 'constraints', 'stays']);
+  });
+
+  test('stays must match the travel: arrival on the check-in day, leaving by check-out, no overlaps', () => {
+    const legs = validateItinerary({ legs: goodLegs() }).legs; // arrive Jaipur 13 Jan, leave 24 Jan
+    const stay = (over) => ({ name: 'Hotel Pearl', state: 'Rajasthan', city: 'Jaipur', check_in: '2027-01-13', check_out: '2027-01-24', ...over });
+    assert.deepEqual(failures(autoCheck(legs, { now: NOW, stays: [stay()] })), []);
+    const late = failures(autoCheck(legs, { now: NOW, stays: [stay({ check_in: '2027-01-12' })] }));
+    assert.equal(late[0].field, 's1.check_in');
+    assert.match(late[0].reason, /Booked from 12\/01\/2027, but you arrive in Jaipur on 13\/01\/2027/);
+    assert.equal(failures(autoCheck(legs, { now: NOW, stays: [stay({ check_out: '2027-01-20' })] }))[0].field, 's1.check_out');
+    assert.equal(failures(autoCheck(legs, { now: NOW, stays: [stay({ city: 'Udaipur' })] }))[0].field, 's1.city');
+    const overlap = failures(autoCheck(legs, { now: NOW, stays: [stay({ check_out: '2027-01-20' }), stay({ check_in: '2027-01-19' })] }));
+    assert.ok(overlap.some((c) => /Overlaps with stay 1/.test(c.reason)));
   });
 
   test('a train leg without stations fails and names the field', () => {
@@ -399,22 +414,37 @@ describe('POST /groups/:gid/itineraries', () => {
     assert.equal(fail.leg_seq, 2);
   });
 
-  test('resubmitting supersedes the previous version', async () => {
+  test('after a failed check the rep can fix it straight away; the old version is superseded', async () => {
     const { app, state } = makeApp();
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
-    await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    const past = goodLegs();
+    past[0].depart_at = '2026-11-20T10:00:00+05:30';
+    await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: past });
     const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     assert.equal(res.body.itinerary.version, 2);
     assert.deepEqual(state.itineraries.map((i) => i.status), ['Superseded', 'Pending review']);
   });
 
-  test('an approved itinerary cannot be resubmitted', async () => {
+  test('a locked itinerary refuses changes but accepts a leg added at the end', async () => {
     const { app, state } = makeApp();
     const cookie = await signInAs(request(app), 'rep.g01@dip.example.test');
     await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
     state.itineraries[0].status = 'Approved';
-    const res = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
-    assert.equal(res.status, 409);
+    const changed = goodLegs();
+    changed[1].train_no = '12993';
+    const refused = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: changed });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error.code, 'locked');
+    const sameAgain = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: goodLegs() });
+    assert.equal(sameAgain.status, 409);
+    const extra = {
+      from_state: 'Maharashtra', from_city: 'Pune', from_station: 'Pune Jn', to_state: 'Goa', to_city: 'Panaji',
+      to_station: 'Madgaon Jn', mode: 'train', train_no: '10103', depart_at: '2027-01-26T07:10:00+05:30', arrive_at: '2027-01-26T18:45:00+05:30',
+    };
+    const added = await request(app).post('/api/v1/groups/1/itineraries').set('Cookie', cookie).send({ legs: [...goodLegs(), extra] });
+    assert.equal(added.status, 201);
+    assert.equal(added.body.itinerary.status, 'Pending review');
+    assert.equal(added.body.legs.length, 3);
   });
 
   test('invalid input answers 422 with a message per field and saves nothing', async () => {
@@ -475,13 +505,21 @@ describe('reading itineraries', () => {
     assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', other)).status, 404);
   });
 
-  test('an assigned Fellow can read; an unassigned one gets 404', async () => {
+  test('an assigned committee member can read; an unassigned one gets 404', async () => {
+    const { app, state } = await submitted();
+    const member = await signInAs(request(app), 'committee1@dip.example.test');
+    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', member)).status, 404);
+    const memberId = [...state.users.values()].find((u) => u.email === 'committee1@dip.example.test').id;
+    state.assignments.add(`1:${memberId}`);
+    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', member)).status, 200);
+  });
+
+  test('Fellows cannot read itineraries any more', async () => {
     const { app, state } = await submitted();
     const fellow = await signInAs(request(app), 'fellow1@dip.example.test');
-    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', fellow)).status, 404);
     const fellowId = [...state.users.values()].find((u) => u.email === 'fellow1@dip.example.test').id;
     state.assignments.add(`1:${fellowId}`);
-    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', fellow)).status, 200);
+    assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', fellow)).status, 404);
   });
 
   test('the warden is denied', async () => {

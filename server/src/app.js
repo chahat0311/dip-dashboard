@@ -15,6 +15,7 @@ import { createEditRequestRouter } from './controllers/editRequests.js';
 import { createDailyPlanRouter } from './controllers/dailyPlan.js';
 import { createPdfReadRouter } from './controllers/pdfRead.js';
 import { createWardenRouter } from './controllers/warden.js';
+import { createRetentionRouter } from './controllers/retention.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -67,6 +68,7 @@ export function createApp({
   app.use('/api/v1', createWardenRouter(pool));                                   // Warden home page
   app.use('/api/v1', pastProjects);                                              // S3.1
   app.use('/api/v1', trackingRouter);                                            // S1.1, S1.2
+  app.use('/api/v1', createRetentionRouter({ pool }));                           // S7.4
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });

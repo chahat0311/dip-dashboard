@@ -20,6 +20,7 @@ import PlacesPage from './pages/PlacesPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import GroupsPage from './pages/groups/GroupsPage.jsx';
 import GroupDetailPage from './pages/groups/GroupDetailPage.jsx';
+import RetentionPage from './pages/head/RetentionPage.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -73,7 +74,7 @@ const STAFF_NAV = [HOME, ['/groups', 'Groups'], ['/committee/tickets', 'Tickets'
 const NAV = {
   rep: [HOME, ['/my-group', 'My group'], ['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']],
   committee: STAFF_NAV,
-  head: [...STAFF_NAV, ['/warden/export', 'Manifest export']],
+  head: [...STAFF_NAV, ['/warden/export', 'Manifest export'], ['/head/retention', 'Data retention']],
   warden: [HOME, ['/warden/export', 'Manifest export']],
 };
 const STAFF = ['committee', 'head'];
@@ -160,6 +161,7 @@ export default function App() {
         {user.role !== 'warden' && <Route path="/past-projects" element={<PastProjectsPage />} />}
         {user.role !== 'warden' && <Route path="/places" element={<PlacesPage user={user} />} />}
         <Route path="/home" element={<HomePage user={user} />} />
+        {user.role === 'head' && <Route path="/head/retention" element={<RetentionPage />} />}
         {/* Anything else goes to the role's first page. */}
         <Route path="*" element={<Navigate to={(NAV[user.role] || [['/']])[0][0]} replace />} />
       </Routes>

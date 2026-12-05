@@ -26,3 +26,4 @@
 .dip-group-list button.is-selected span { color: rgba(255, 255, 255, .85); }
 .dip-group-list button.is-late:not(.is-selected) { background: var(--attn-soft); }
 @media (max-width: 900px) { .dip-map-layout { grid-template-columns: 1fr; } }
+.dip-notice.success { background: var(--navy-soft); color: var(--good); }

@@ -143,6 +143,9 @@ function LegEditor({ leg, seq, errors, canRemove, onChange, onRemove }) {
 }
 
 function AutoCheckPanel({ checks, status }) {
+  if (status === 'Running') {
+    return <section className="card" aria-live="polite"><h2>Checking your itinerary…</h2></section>;
+  }
   if (!checks?.length) return null;
   const failed = checks.filter((c) => !c.passed);
   return (
@@ -222,6 +225,23 @@ export default function ItineraryPage({ user, onExpired }) {
   const formErrors = Object.entries(errors).filter(([k]) => k.startsWith('0.'));
   const problems = (prefix) => Object.keys(errors).filter((k) => (prefix === 's' ? k.startsWith('s') : /^\d/.test(k) && !k.startsWith('0.'))).length;
 
+  // W1: the check runs on the background worker, so look again every 2 s until it has a result.
+  const checkingId = current?.itinerary?.auto_check_status === 'Running' ? current.itinerary.id : null;
+  useEffect(() => {
+    if (!checkingId) return undefined;
+    const timer = setInterval(() => {
+      api.getItinerary(checkingId).then((detail) => {
+        if (detail.itinerary.auto_check_status === 'Running') return;
+        setCurrent(detail);
+        setErrors(failedCheckMap(detail.auto_checks));
+        if (detail.itinerary.auto_check_status === 'Failed') {
+          setMessage({ text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' });
+        }
+      }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [checkingId]);
+
   const updateLeg = (i, patch) => setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const updateStay = (i, patch) => setStays((ss) => ss.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const addLeg = (fields = {}) => setLegs((ls) => [...ls, { ...emptyLeg(ls.at(-1)), ...filled(fields) }]);
@@ -235,10 +255,10 @@ export default function ItineraryPage({ user, onExpired }) {
     try {
       const detail = await api.submitItinerary(groupId, toPayload(legs), staysToPayload(stays));
       showSaved(detail);
-      const passed = detail.itinerary.auto_check_status === 'Passed';
-      setMessage(passed
-        ? { text: `Version ${detail.itinerary.version} submitted for review.`, tone: 'success' }
-        : { text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' });
+      const check = detail.itinerary.auto_check_status;
+      setMessage(check === 'Failed'
+        ? { text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' }
+        : { text: `Version ${detail.itinerary.version} submitted for review.`, tone: 'success' });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (err.status === 401) { onExpired(); return; }

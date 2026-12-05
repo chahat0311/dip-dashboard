@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { confirmFields } from '../../api/tickets.js';
 import { formatCheckValue, formatDate, formatDateTimeIST, formatTime, FIELD_LABELS, redChecks } from '../../lib/format.js';
+import Submitted from '../ui/Submitted.jsx';
 import ConfirmFieldsForm from './ConfirmFieldsForm.jsx';
 import PdfDropzone from './PdfDropzone.jsx';
 import { ParseBadge, ReviewBadge } from './StatusBadge.jsx';
@@ -70,6 +71,7 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
 
       {ticket?.parse_status === 'parsed' && (
         <>
+          {ticket.review_status === 'unreviewed' && reds.length === 0 && <Submitted text="Ticket submitted. Waiting for the committee to approve it." />}
           <dl className="tk-values">
             {SHOWN.map(([key, label]) => (
               <div key={key} className={redFields.has(key) ? 'is-red' : ''}>

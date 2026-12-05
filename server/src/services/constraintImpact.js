@@ -36,7 +36,10 @@ export async function recheckConstraint(tx, { before, after, changeId }) {
       'SELECT * FROM itinerary_legs WHERE itinerary_id = $1 ORDER BY seq', [itinerary.id]);
     // Re-run the original rules against current constraints. Future-date validation
     // stays relative to submission, so an elapsed departure is not a new violation.
-    const checks = autoCheck(legs, { constraints, now: new Date(itinerary.submitted_at) });
+    const { rows: stays } = await tx.query(
+      `SELECT name, state, city, check_in::text AS check_in, check_out::text AS check_out
+         FROM itinerary_stays WHERE itinerary_id = $1 ORDER BY seq`, [itinerary.id]);
+    const checks = autoCheck(legs, { constraints, now: new Date(itinerary.submitted_at), stays });
     await tx.query('DELETE FROM auto_check_results WHERE itinerary_id = $1', [itinerary.id]);
     for (const c of checks) {
       await tx.query(`INSERT INTO auto_check_results (itinerary_id, rule, field, leg_seq, passed, reason)

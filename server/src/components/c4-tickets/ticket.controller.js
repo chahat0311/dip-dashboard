@@ -45,6 +45,7 @@ router.get('/tickets', REVIEWERS, asyncHandler(async (req, res) => {
   res.json(await service.listForReview({
     user: req.user,
     flaggedOnly: req.query.flagged === 'true',
+    status: req.query.status,
     groupId: req.query.group_id,
     limit: req.query.limit,
     cursor: req.query.cursor,

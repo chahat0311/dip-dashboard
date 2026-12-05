@@ -1,9 +1,20 @@
-// REP-03 Itinerary (S4.1 + S4.2): the rep fills in legs and submits; status becomes Pending review
-// and the auto-check results come back with a reason for each failure, naming the field.
-import { useEffect, useState } from 'react';
+// REP-03 Itinerary (S4.1 + S4.2) in three parts: Travel (legs), Stay (where the group sleeps) and the Daily plan.
+// Travel and Stay are submitted together; status becomes Pending review and the auto-check results come back
+// with a reason for each failure, naming the field. A failed check can be fixed and resubmitted straight away.
+// Once the check passes it is locked (greyed out): the rep can add legs or stays at the end, or ask to edit it
+// with a reason; when the committee allows it (status 'Changes requested') the form opens again.
+// The daily plan is not checked or approved and is saved on its own (components/itinerary/DailyPlan.jsx).
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { getGroup, requestEdit } from './api/groups.js';
+import DailyPlan from './components/itinerary/DailyPlan.jsx';
+import PdfReadButton from './components/itinerary/PdfReadButton.jsx';
+import StayEditor from './components/itinerary/StayEditor.jsx';
+import ReasonDialog from './components/ui/ReasonDialog.jsx';
+import Submitted from './components/ui/Submitted.jsx';
 import {
-  MODES, OTHER, STATES, citiesFor, RULE_LABELS, emptyLeg, failedCheckMap, fieldErrorMap, formatWhen, fromSaved, toPayload,
+  MODES, OTHER, STATES, citiesFor, RULE_LABELS, emptyLeg, emptyStay, failedCheckMap, fieldErrorMap, formatWhen, fromSaved,
+  staysFromSaved, staysToPayload, toPayload,
 } from './itineraryHelpers.js';
 
 const STATUS_TONE = {
@@ -12,6 +23,17 @@ const STATUS_TONE = {
 
 function StatusChip({ status }) {
   return <span className={`chip ${STATUS_TONE[status] || 'muted'}`}>{status}</span>;
+}
+
+// Chrome's date-time box is only "valid" once every part is typed. If React controls it, it writes the old value
+// back after each keystroke and wipes what the rep typed. So the box keeps its own text, and React only
+// sets it when the stored value changes from outside (e.g. after loading a saved itinerary).
+function DateTimeInput({ value, onChange, ...props }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current && ref.current.value !== value && document.activeElement !== ref.current) ref.current.value = value;
+  }, [value]);
+  return <input ref={ref} type="datetime-local" defaultValue={value} onChange={(e) => onChange(e.target.value)} {...props} />;
 }
 
 function FieldError({ message }) {
@@ -107,18 +129,12 @@ function LegEditor({ leg, seq, errors, canRemove, onChange, onRemove }) {
         )}
         <label>
           Departure (IST)
-          <input
-            type="datetime-local" value={leg.depart_at} aria-invalid={Boolean(err('depart_at'))}
-            onChange={(e) => onChange({ depart_at: e.target.value })}
-          />
+          <DateTimeInput value={leg.depart_at} aria-invalid={Boolean(err('depart_at'))} onChange={(v) => onChange({ depart_at: v })} />
           <FieldError message={err('depart_at')} />
         </label>
         <label>
           Arrival (IST)
-          <input
-            type="datetime-local" value={leg.arrive_at} aria-invalid={Boolean(err('arrive_at'))}
-            onChange={(e) => onChange({ arrive_at: e.target.value })}
-          />
+          <DateTimeInput value={leg.arrive_at} aria-invalid={Boolean(err('arrive_at'))} onChange={(v) => onChange({ arrive_at: v })} />
           <FieldError message={err('arrive_at')} />
         </label>
       </div>
@@ -144,40 +160,38 @@ function AutoCheckPanel({ checks, status }) {
         ))}
       </ul>
       {status !== 'Passed' && (
-        <p className="hint">Your itinerary is with the committee, but it cannot be approved until these are fixed. Submit a revised version below.</p>
+        <p className="hint">The committee cannot approve it until these are fixed. Fix the fields marked in red and submit again.</p>
       )}
     </section>
   );
 }
 
-function LegSummary({ legs }) {
-  return (
-    <table className="legs-table">
-      <thead><tr><th>#</th><th>From</th><th>To</th><th>Mode</th><th>Departs</th><th>Arrives</th></tr></thead>
-      <tbody>
-        {legs.map((l) => (
-          <tr key={l.seq}>
-            <td>{l.seq}</td>
-            <td>{l.from_city}{l.from_station ? ` (${l.from_station})` : ''}</td>
-            <td>{l.to_city}{l.to_station ? ` (${l.to_station})` : ''}</td>
-            <td>{l.mode}{l.train_no ? ` ${l.train_no}` : ''}</td>
-            <td>{formatWhen(l.depart_at)}</td>
-            <td>{formatWhen(l.arrive_at)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
+const TABS = [['travel', 'Travel'], ['stay', 'Stay'], ['daily', 'Daily plan']];
+const filled = (fields) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
+
+// Locked once the automatic check has passed (and while approved). A failed check can be fixed straight away.
+const isLocked = (it) => Boolean(it) && (it.status === 'Approved' || (it.status === 'Pending review' && it.auto_check_status === 'Passed'));
 
 export default function ItineraryPage({ user, onExpired }) {
   const groupId = user.group.id;
   const [current, setCurrent] = useState(undefined); // undefined = loading, null = none yet
   const [legs, setLegs] = useState([emptyLeg()]);
+  const [stays, setStays] = useState([]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(null); // { text, tone }
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [review, setReview] = useState({}); // { edit_request, latest_comment } from the group page API
+  const [asking, setAsking] = useState(false);
+  const [tab, setTab] = useState('travel');
+
+  const showSaved = useCallback((detail) => {
+    setCurrent(detail);
+    if (!detail) return;
+    setLegs(fromSaved(detail.legs));
+    setStays(staysFromSaved(detail.stays));
+    setErrors(failedCheckMap(detail.auto_checks));
+  }, []);
 
   // Load the group's live version (if any) when the page opens.
   useEffect(() => {
@@ -187,14 +201,7 @@ export default function ItineraryPage({ user, onExpired }) {
         const latest = versions.find((v) => v.status !== 'Superseded');
         return latest ? api.getItinerary(latest.id) : null;
       })
-      .then((detail) => {
-        if (cancelled) return;
-        setCurrent(detail);
-        if (detail) {
-          setLegs(fromSaved(detail.legs));
-          setErrors(failedCheckMap(detail.auto_checks));
-        }
-      })
+      .then((detail) => { if (!cancelled) showSaved(detail); })
       .catch((err) => {
         if (cancelled) return;
         if (err.status === 401) { onExpired(); return; }
@@ -202,7 +209,21 @@ export default function ItineraryPage({ user, onExpired }) {
         setCurrent(null);
       });
     return () => { cancelled = true; };
-  }, [groupId, onExpired]);
+  }, [groupId, onExpired, showSaved]);
+
+  // The open edit request and the committee's latest comment (re-read after anything changes).
+  const itineraryId = current?.itinerary?.id;
+  useEffect(() => {
+    if (itineraryId) getGroup(groupId).then(setReview).catch(() => {});
+  }, [groupId, itineraryId]);
+
+  const it = current?.itinerary;
+  const locked = isLocked(it);
+  const savedLegs = locked ? current.legs.length : 0;
+  const savedStays = locked ? current.stays.length : 0;
+  const adding = locked && (legs.length > savedLegs || stays.length > savedStays);
+  const formErrors = Object.entries(errors).filter(([k]) => k.startsWith('0.'));
+  const problems = (prefix) => Object.keys(errors).filter((k) => (prefix === 's' ? k.startsWith('s') : /^\d/.test(k) && !k.startsWith('0.'))).length;
 
   // W1: the check runs on the background worker, so look again every 2 s until it has a result.
   const checkingId = current?.itinerary?.auto_check_status === 'Running' ? current.itinerary.id : null;
@@ -219,8 +240,9 @@ export default function ItineraryPage({ user, onExpired }) {
   }, [checkingId]);
 
   const updateLeg = (i, patch) => setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
-  const addLeg = () => setLegs((ls) => [...ls, emptyLeg(ls.at(-1))]);
-  const removeLeg = (i) => setLegs((ls) => ls.filter((_, j) => j !== i));
+  const updateStay = (i, patch) => setStays((ss) => ss.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const addLeg = (fields = {}) => setLegs((ls) => [...ls, { ...emptyLeg(ls.at(-1)), ...filled(fields) }]);
+  const addStay = (fields = {}) => setStays((ss) => [...ss, { ...emptyStay(legs.at(-1)), ...filled(fields) }]);
 
   async function submit(e) {
     e.preventDefault();
@@ -228,11 +250,12 @@ export default function ItineraryPage({ user, onExpired }) {
     setMessage(null);
     setErrors({});
     try {
-      const detail = await api.submitItinerary(groupId, toPayload(legs));
-      setCurrent(detail);
-      setLegs(fromSaved(detail.legs));
-      setErrors(failedCheckMap(detail.auto_checks));
-      setMessage({ text: `Version ${detail.itinerary.version} submitted. Status: Pending review.`, tone: 'success' });
+      const detail = await api.submitItinerary(groupId, toPayload(legs), staysToPayload(stays));
+      showSaved(detail);
+      const passed = detail.itinerary.auto_check_status === 'Passed';
+      setMessage(passed
+        ? { text: `Version ${detail.itinerary.version} submitted for review.`, tone: 'success' }
+        : { text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (err.status === 401) { onExpired(); return; }
@@ -243,11 +266,14 @@ export default function ItineraryPage({ user, onExpired }) {
     }
   }
 
-  if (current === undefined) return <p className="hint">Loading your itinerary…</p>;
+  async function sendEditRequest(reason) {
+    await requestEdit(it.id, reason);
+    setAsking(false);
+    setMessage({ text: 'Edit request sent to the committee.', tone: 'success' });
+    setReview(await getGroup(groupId));
+  }
 
-  const it = current?.itinerary;
-  const approved = it?.status === 'Approved';
-  const formErrors = Object.entries(errors).filter(([k]) => k.startsWith('0.'));
+  if (current === undefined) return <p className="hint">Loading your itinerary…</p>;
 
   return (
     <div className="itinerary">
@@ -260,39 +286,121 @@ export default function ItineraryPage({ user, onExpired }) {
             Version {it.version} <StatusChip status={it.status} />
             <span className="muted-text"> submitted {formatWhen(it.submitted_at)}</span>
           </p>
-          {approved && <p>Approved by the committee. Tickets can now be uploaded.</p>}
+          {it.status === 'Approved' && <p>Approved by the committee. Tickets can now be uploaded.</p>}
+          {it.auto_check_status === 'Failed' && it.status !== 'Approved' && <p className="error">The automatic check found problems. Fix them below and submit again.</p>}
+          {locked && it.status === 'Pending review' && <p className="hint">Waiting for the committee to review it.</p>}
         </section>
       ) : (
-        <p className="hint">No itinerary submitted yet. Add each leg of the trip, then submit it for review.</p>
+        <p className="hint">No itinerary yet. Add how you travel (Travel) and where you stay (Stay), then submit it for review. The day-by-day plan is saved separately.</p>
       )}
 
-      {message && <p className={message.tone} role="status">{message.text}</p>}
+      {message && (message.tone === 'success' ? <Submitted text={message.text} /> : <p className="error" role="alert">{message.text}</p>)}
 
       <AutoCheckPanel checks={current?.auto_checks} status={it?.auto_check_status} />
 
-      {approved ? (
-        <LegSummary legs={current.legs} />
-      ) : (
-        <form onSubmit={submit} noValidate>
-          <h2>{it ? 'Submit a revised version' : 'New itinerary'}</h2>
-          {formErrors.map(([k, m]) => <p key={k} className="error">{m}</p>)}
-          {legs.map((leg, i) => (
-            <LegEditor
-              key={i} leg={leg} seq={i + 1} errors={errors} canRemove={legs.length > 1}
-              onChange={(patch) => updateLeg(i, patch)} onRemove={() => removeLeg(i)}
-            />
-          ))}
-          <div className="form-actions">
-            <button type="button" onClick={addLeg}>+ Add leg</button>
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? 'Submitting…' : it ? 'Submit revised itinerary' : 'Submit itinerary'}
+      {it?.status === 'Changes requested' && review.latest_comment && (
+        <section className="card">
+          <h2>Committee comment</h2>
+          <p>{review.latest_comment.body}</p>
+          <p className="muted-text">{review.latest_comment.author}, {formatWhen(review.latest_comment.created_at)}</p>
+        </section>
+      )}
+
+      <nav className="tabs" aria-label="Itinerary parts">
+        {TABS.map(([key, label]) => {
+          const n = key === 'daily' ? 0 : problems(key === 'stay' ? 's' : 'l');
+          return (
+            <button key={key} type="button" className={tab === key ? 'active' : ''} aria-pressed={tab === key} onClick={() => setTab(key)}>
+              {label}{n > 0 && <span className="tab-badge">{n}</span>}
             </button>
-          </div>
-          <p className="hint">
-            Times are India time. After you submit, an automatic check looks at {Object.values(RULE_LABELS).join(', ').toLowerCase()}.
-            {' '}Fields it flags are outlined in red.
-          </p>
+          );
+        })}
+      </nav>
+
+      {tab === 'daily' ? <DailyPlan groupId={groupId} /> : (
+        <form onSubmit={submit} noValidate>
+          {formErrors.map(([k, m]) => <p key={k} className="error">{m}</p>)}
+
+          {tab === 'travel' && (
+            <>
+              <p className="hint">Each journey between two places is a leg. Add the mode, train or flight number, and departure and arrival times (India time).</p>
+              {legs.map((leg, i) => {
+                const frozen = i < savedLegs;
+                return (
+                  <fieldset key={i} disabled={frozen} className="plain-fieldset">
+                    <LegEditor
+                      leg={leg} seq={i + 1} errors={errors} canRemove={!frozen && legs.length > 1}
+                      onChange={(patch) => updateLeg(i, patch)} onRemove={() => setLegs((ls) => ls.filter((_, j) => j !== i))}
+                    />
+                  </fieldset>
+                );
+              })}
+              <div className="actions-left">
+                <button type="button" onClick={() => addLeg()}>{locked ? '+ Add another leg' : '+ Add leg'}</button>
+                <PdfReadButton kind="travel" label="Fill a leg from a ticket PDF" onRead={(f) => {
+                  addLeg(f);
+                  setMessage({ text: `Added leg ${legs.length + 1} from the PDF. Check it, fill in anything missing, then submit.`, tone: 'success' });
+                }} />
+              </div>
+            </>
+          )}
+
+          {tab === 'stay' && (
+            <>
+              <p className="hint">Where the group sleeps each night. Check-in should be the day you arrive and check-out the day you leave; the automatic check compares them with your travel.</p>
+              {stays.length === 0 && <p className="hint">No stays added yet.</p>}
+              {stays.map((st, i) => {
+                const frozen = i < savedStays;
+                return (
+                  <fieldset key={i} disabled={frozen} className="plain-fieldset">
+                    <StayEditor stay={st} seq={i + 1} errors={errors} canRemove={!frozen}
+                      onChange={(patch) => updateStay(i, patch)} onRemove={() => setStays((ss) => ss.filter((_, j) => j !== i))} />
+                  </fieldset>
+                );
+              })}
+              <div className="actions-left">
+                <button type="button" onClick={() => addStay()}>{locked ? '+ Add another stay' : '+ Add stay'}</button>
+                <PdfReadButton kind="stay" label="Fill a stay from a booking PDF" onRead={(f) => {
+                  addStay(f);
+                  setMessage({ text: `Added stay ${stays.length + 1} from the PDF. Check it, choose the state, then submit.`, tone: 'success' });
+                }} />
+              </div>
+            </>
+          )}
+
+          {(!locked || adding) ? (
+            <div className="form-actions">
+              {adding ? <button type="button" onClick={() => showSaved(current)}>Cancel the new items</button> : <span />}
+              <button type="submit" className="primary" disabled={busy}>
+                {busy ? 'Submitting…' : !it ? 'Submit itinerary' : adding ? 'Submit the new legs and stays' : 'Submit revised itinerary'}
+              </button>
+            </div>
+          ) : (
+            <div className="form-actions">
+              {review.edit_request
+                ? <p className="hint">You asked to edit this on {formatWhen(review.edit_request.created_at)}. Waiting for the committee.</p>
+                : <p className="hint">Locked: you can add legs or stays at the end. To change what is already here, ask the committee.</p>}
+              {!review.edit_request && <button type="button" onClick={() => setAsking(true)}>Request to edit</button>}
+            </div>
+          )}
+          {(!locked || adding) && (
+            <p className="hint">
+              After you submit, an automatic check looks at {Object.values(RULE_LABELS).join(', ').toLowerCase()}.
+              {' '}Fields it flags are outlined in red, and you can fix them straight away.
+              {locked && ' Adding to an approved itinerary sends it back to the committee for approval.'}
+            </p>
+          )}
         </form>
+      )}
+
+      {asking && (
+        <ReasonDialog
+          title="Request to edit your itinerary"
+          hint="Tell the committee what you need to change and why."
+          confirmLabel="Send request"
+          onSubmit={sendEditRequest}
+          onClose={() => setAsking(false)}
+        />
       )}
     </div>
   );

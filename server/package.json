@@ -14,7 +14,8 @@
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
     "db:setup": "npm run migrate && npm run seed",
-    "worker": "node src/worker.js"
+    "worker": "node src/worker.js",
+    "seed:past-projects": "node scripts/seed-past-projects.js seed/Data_2023-24.xlsx"
   },
   "dependencies": {
     "cors": "^2.8.6",

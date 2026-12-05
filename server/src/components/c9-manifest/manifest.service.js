@@ -1,4 +1,5 @@
-// C9 Manifest Export (S2.1): Excel manifest of approved itineraries, sorted by date then group, < 10 s.
+// C9 Manifest Export (S2.1): Excel manifest of approved itineraries, < 10 s. Three sheets, earliest first:
+//   Students leaving (one row per student, with housing block), By time (how many leave when, per block), All legs.
 // Default path: queue a high-priority pg-boss job. Fallback (A3 3.5): generate synchronously inside the request
 // when the queue is unavailable or MANIFEST_SYNC=true.
 import ExcelJS from 'exceljs';
@@ -9,6 +10,7 @@ import { enqueue, QUEUES } from '../../jobs/boss.js';
 import { visibleGroupIds } from '../../services/scope.js';
 import { newKey, putObject, signedUrl } from '../../services/storage.js';
 import * as repo from './manifest.repository.js';
+import { byDepartureTime, studentDepartures } from '../../services/departures.js';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const DELAY_HIGHLIGHT_MINUTES = 30; // A1 US1: delays over 30 minutes are highlighted
@@ -65,8 +67,9 @@ export async function generateManifest({ jobId, groupIds }) {
   if (!job || job.status === 'ready') return;
   if (!(await repo.markRunning(pool, jobId))) return;
   try {
-    const rows = await repo.fetchManifestRows(pool, { groupIds, fromDate: job.from_date, toDate: job.to_date });
-    const buffer = await buildWorkbook(rows);
+    const range = { groupIds, fromDate: job.from_date, toDate: job.to_date };
+    const [rows, students] = await Promise.all([repo.fetchManifestRows(pool, range), studentDepartures(pool, range)]);
+    const buffer = await buildWorkbook(rows, students);
     const key = newKey('exports', 'xlsx');
     await putObject(key, buffer, XLSX_MIME);
     await repo.markReady(pool, jobId, key);
@@ -76,11 +79,61 @@ export async function generateManifest({ jobId, groupIds }) {
   }
 }
 
-async function buildWorkbook(rows) {
+function styleHeader(ws) {
+  const header = ws.getRow(1);
+  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  header.eachCell((cell) => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B4A7D' } }; });
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columns.length } };
+}
+
+const legLabel = (r) => `${r.mode ? r.mode[0].toUpperCase() + r.mode.slice(1) : 'Travel'}${r.train_no ? ` ${r.train_no}` : ''}`;
+const ist = (when) => new Date(`${istDate(when)}T00:00:00Z`); // UTC midnight so Excel shows the IST calendar date
+
+async function buildWorkbook(rows, students) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'DIP Dashboard';
   wb.created = new Date();
-  const ws = wb.addWorksheet('Manifest', { views: [{ state: 'frozen', ySplit: 1 }] });
+  const place = (station, city) => [station, city].filter(Boolean).join(', ');
+
+  // 1. Every student leaving campus, earliest departure first, with their housing block.
+  const st = wb.addWorksheet('Students leaving', { views: [{ state: 'frozen', ySplit: 1 }] });
+  st.columns = [
+    { header: 'Date', key: 'date', width: 13, style: { numFmt: 'dd/mm/yyyy' } },
+    { header: 'Time', key: 'time', width: 11 },
+    { header: 'Student', key: 'student', width: 24 },
+    { header: 'Housing block', key: 'block', width: 15 },
+    { header: 'Group', key: 'group', width: 40 },
+    { header: 'From', key: 'from', width: 24 },
+    { header: 'To', key: 'to', width: 24 },
+    { header: 'Travel', key: 'travel', width: 16 },
+  ];
+  for (const r of students) {
+    st.addRow({
+      date: ist(r.depart_at), time: to12h(istTime(r.depart_at)), student: `${r.student}${r.is_rep ? ' (GR)' : ''}`,
+      block: r.housing_block, group: `${r.group_code} - ${r.group_title}`,
+      from: place(r.from_station, r.from_city), to: place(r.to_station, r.to_city), travel: legLabel(r),
+    });
+  }
+  styleHeader(st);
+
+  // 2. How many students leave at each date and time, with the split by housing block.
+  const tm = wb.addWorksheet('By time', { views: [{ state: 'frozen', ySplit: 1 }] });
+  const blocks = [...new Set(students.map((r) => r.housing_block))].sort();
+  tm.columns = [
+    { header: 'Date', key: 'date', width: 13, style: { numFmt: 'dd/mm/yyyy' } },
+    { header: 'Time', key: 'time', width: 11 },
+    { header: 'Students leaving', key: 'students', width: 17 },
+    { header: 'Groups', key: 'groups', width: 18 },
+    ...blocks.map((b) => ({ header: b, key: b, width: 11 })),
+  ];
+  for (const slot of byDepartureTime(students)) {
+    tm.addRow({ date: ist(slot.depart_at), time: to12h(istTime(slot.depart_at)), students: slot.students,
+      groups: slot.groups.join(', '), ...Object.fromEntries(blocks.map((b) => [b, slot.blocks[b] ?? 0])) });
+  }
+  styleHeader(tm);
+
+  // 3. Every leg of every approved trip, by date then group (the original manifest).
+  const ws = wb.addWorksheet('All legs', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.columns = [
     { header: 'Date', key: 'date', width: 13, style: { numFmt: 'dd/mm/yyyy' } },
     { header: 'Group', key: 'group', width: 22 },
@@ -91,15 +144,6 @@ async function buildWorkbook(rows) {
     { header: 'Arrival Time', key: 'arr', width: 18 },
     { header: 'Reported Delay', key: 'delay', width: 16 },
   ];
-  const header = ws.getRow(1);
-  header.font = { bold: true };
-  header.alignment = { vertical: 'middle' };
-  header.eachCell((cell) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8ECF1' } };
-    cell.border = { bottom: { style: 'thin' } };
-  });
-
-  const place = (station, city) => [station, city].filter(Boolean).join(', ');
   for (const r of rows) {
     const departDate = istDate(r.depart_at);
     const dayShift = Math.round((Date.parse(`${istDate(r.arrive_at)}T00:00:00Z`) - Date.parse(`${departDate}T00:00:00Z`)) / 86_400_000);
@@ -116,7 +160,7 @@ async function buildWorkbook(rows) {
     });
     if (delay > DELAY_HIGHLIGHT_MINUTES) added.getCell('delay').font = { bold: true, color: { argb: 'FFC62828' } };
   }
-  ws.autoFilter = { from: 'A1', to: 'H1' };
+  styleHeader(ws);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 

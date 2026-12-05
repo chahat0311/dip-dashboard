@@ -114,7 +114,7 @@ export function fromSaved(legs) {
 // Server 422 field errors -> { "1.to_city": "To city is required." }
 export function fieldErrorMap(fields = []) {
   const map = {};
-  for (const f of fields) map[`${f.leg ?? 0}.${f.field}`] = f.message;
+  for (const f of fields) map[f.stay ? `s${f.stay}.${f.field}` : `${f.leg ?? 0}.${f.field}`] = f.message;
   return map;
 }
 
@@ -123,6 +123,7 @@ export function failedCheckMap(checks = []) {
   const map = {};
   for (const c of checks) {
     if (!c.passed && c.leg_seq && c.field) map[`${c.leg_seq}.${c.field}`] = c.reason;
+    if (!c.passed && !c.leg_seq && /^s\d+\./.test(c.field ?? '')) map[c.field] = c.reason; // a stay field, e.g. "s1.check_in"
   }
   return map;
 }
@@ -147,6 +148,7 @@ export const RULE_LABELS = {
   time_order: 'Times in order',
   continuity: 'Legs connect',
   constraints: 'Travel constraints',
+  stays: 'Stays match travel',
 };
 
 export const ACCOUNT_ERRORS = {
@@ -161,3 +163,25 @@ export const ACCOUNT_ERRORS = {
 export function accountErrorMessage(reason) {
   return ACCOUNT_ERRORS[reason] || ACCOUNT_ERRORS.not_on_roster;
 }
+
+// ---------- Stays (where the group sleeps) ----------
+
+export const emptyStay = (previousLeg) => ({
+  name: '', state: previousLeg?.to_state || '', city: previousLeg?.to_city || '',
+  address: '', location_link: '', check_in: previousLeg?.arrive_at?.slice(0, 10) || '', check_out: '',
+});
+
+export const staysToPayload = (stays) => stays.map((st) => ({
+  name: st.name.trim(), state: st.state.trim(), city: st.city.trim(), address: st.address.trim(),
+  location_link: st.location_link.trim(), check_in: st.check_in, check_out: st.check_out,
+}));
+
+export const staysFromSaved = (stays = []) => stays.map((st) => ({
+  name: st.name || '', state: st.state || '', city: st.city || '', address: st.address || '',
+  location_link: st.location_link || '', check_in: st.check_in || '', check_out: st.check_out || '',
+}));
+
+/** "Tue, 12 Jan 2027" for a YYYY-MM-DD day. */
+export const dayLabel = (day) => (day
+  ? new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+  : '');

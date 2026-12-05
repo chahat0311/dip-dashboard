@@ -6,6 +6,11 @@ describe('health helpers', () => {
     expect(apiBaseUrl('https://api.example.test/')).toBe('https://api.example.test');
   });
 
+  it('uses the same site in a production build with no API URL, and the local API in development', () => {
+    expect(apiBaseUrl('', false)).toBe('');
+    expect(apiBaseUrl('', true)).toBe('http://localhost:3000');
+  });
+
   it('calls /health on the configured API and returns the body', async () => {
     const fakeFetch = async (url) => {
       expect(url).toBe('https://api.example.test/health');

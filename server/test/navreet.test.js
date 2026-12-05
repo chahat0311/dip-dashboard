@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { loadConfig } from '../src/authController.js';
 import { createApp } from '../src/app.js';
-import { validateItinerary } from '../src/itineraryController.js';
+import { runItineraryCheck, validateItinerary } from '../src/itineraryController.js';
 import { autoCheck, formatWhen } from '../src/autoCheck.js';
 
 // ---------- Fakes ----------
@@ -94,20 +94,24 @@ function createFakeRepos() {
       async legs(id) { return legs.get(id) || []; },
       async checks(id) { return checks.get(id) || []; },
       async stays(id) { return stays.get(id) || []; },
-      async submit({ groupId, legs: newLegs, stays: newStays = [], checks: newChecks }) {
+      async submit({ groupId, legs: newLegs, stays: newStays = [] }) {
         const live = itineraries.find((i) => i.group_id === groupId && i.status !== 'Superseded');
         if (live) live.status = 'Superseded';
         const version = itineraries.filter((i) => i.group_id === groupId).length + 1;
         const itinerary = {
           id: itineraries.length + 1, group_id: groupId, version, status: 'Pending review',
-          auto_check_status: newChecks.every((c) => c.passed) ? 'Passed' : 'Failed',
-          submitted_at: new Date().toISOString(), approved_at: null,
+          auto_check_status: 'Running', submitted_at: new Date().toISOString(), approved_at: null,
         };
         itineraries.push(itinerary);
         legs.set(itinerary.id, newLegs.map((l, i) => ({ seq: i + 1, ...l })));
-        checks.set(itinerary.id, newChecks);
         stays.set(itinerary.id, newStays.map((st, i) => ({ seq: i + 1, ...st })));
         return { itinerary };
+      },
+      async saveChecks(id, newChecks) {
+        const it = itineraries.find((i) => i.id === id);
+        if (it.auto_check_status !== 'Running') return;
+        it.auto_check_status = newChecks.every((c) => c.passed) ? 'Passed' : 'Failed';
+        checks.set(id, newChecks);
       },
     },
   };
@@ -490,6 +494,17 @@ describe('POST /groups/:gid/itineraries', () => {
     const { app } = makeApp();
     const res = await request(app).post('/api/v1/groups/1/itineraries').send({ legs: goodLegs() });
     assert.equal(res.status, 401);
+  });
+});
+
+describe('W1: auto-check job', () => {
+  test('starts as Running and stores its result once, even if the job runs twice', async () => {
+    const { repos, state } = createFakeRepos();
+    const { itinerary } = await repos.itineraries.submit({ groupId: 1, legs: goodLegs() });
+    assert.equal(itinerary.auto_check_status, 'Running');
+    await runItineraryCheck(repos, itinerary.id, new Date('2026-12-01T00:00:00Z'));
+    await runItineraryCheck(repos, itinerary.id, new Date('2027-06-01T00:00:00Z')); // would fail if it ran again
+    assert.equal(state.itineraries[0].auto_check_status, 'Passed');
   });
 });
 

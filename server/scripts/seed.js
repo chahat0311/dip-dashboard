@@ -1,4 +1,4 @@
-// Seeds 16 test groups plus users, roster, assignments and two sample itineraries.
+// Seeds 24 test groups plus users, roster, assignments and two sample itineraries.
 // Safe to run more than once: existing rows are left alone.
 import 'dotenv/config';
 import { createPool } from '../src/db.js';
@@ -41,6 +41,15 @@ async function main() {
       );
     }
 
+    for (const m of seed.members) {
+      await client.query(
+        `INSERT INTO group_members (group_id, name, email, is_rep, housing_block)
+         VALUES ((SELECT id FROM groups WHERE code = $1), $2, $3, $4, $5)
+         ON CONFLICT (group_id, email) DO UPDATE SET housing_block = COALESCE(group_members.housing_block, EXCLUDED.housing_block)`,
+        [m.group, m.name, m.email, m.is_rep, m.housing_block],
+      );
+    }
+
     for (const a of seed.assignments) {
       await client.query(
         `INSERT INTO group_assignments (group_id, user_id, kind)
@@ -76,7 +85,7 @@ async function main() {
 
     await client.query('COMMIT');
     const { rows: [counts] } = await client.query(
-      `SELECT (SELECT count(*) FROM groups) AS groups, (SELECT count(*) FROM users) AS users,
+      `SELECT (SELECT count(*) FROM groups) AS groups, (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM group_members) AS members,
               (SELECT count(*) FROM roster_entries) AS roster, (SELECT count(*) FROM group_assignments) AS assignments,
               (SELECT count(*) FROM itineraries) AS itineraries, (SELECT count(*) FROM itinerary_legs) AS legs`,
     );

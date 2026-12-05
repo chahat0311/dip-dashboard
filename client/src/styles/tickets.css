@@ -1,32 +1,10 @@
 /* Sprint 5b styles. Plain CSS with tokens you can map onto your design system.
    Red is used only for mismatches and flags, as in A2: "mismatches in red". */
 :root {
-  --tk-text: #1c2430;
-  --tk-muted: #5b6676;
-  --tk-surface: #ffffff;
-  --tk-surface-2: #f4f6f9;
-  --tk-border: #d5dbe3;
-  --tk-accent: #1f5fbf;
-  --tk-accent-text: #ffffff;
-  --tk-red: #b3261e;
-  --tk-red-bg: #fdecea;
-  --tk-ok: #1b6b3a;
-  --tk-ok-bg: #e6f4ea;
-  --tk-warn: #8a5a00;
-  --tk-warn-bg: #fff3d6;
-  --tk-info: #1f5fbf;
-  --tk-info-bg: #e7f0fd;
-  --tk-radius: 8px;
+  /* mapped onto the FLAME palette in styles.css */
+  --tk-text: var(--ink); --tk-muted: var(--muted); --tk-surface: #fff; --tk-surface-2: var(--bg); --tk-border: var(--line); --tk-accent: var(--navy); --tk-accent-text: #fff; --tk-red: var(--bad); --tk-red-bg: var(--attn-soft); --tk-ok: var(--navy); --tk-ok-bg: var(--navy-soft); --tk-warn: var(--attn); --tk-warn-bg: var(--attn-soft); --tk-info: var(--navy); --tk-info-bg: var(--navy-soft); --tk-radius: 12px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --tk-text: #e6e9ee; --tk-muted: #9aa5b5; --tk-surface: #161b22; --tk-surface-2: #1d242d; --tk-border: #333c48;
-    --tk-accent: #6aa3ff; --tk-accent-text: #0b1220; --tk-red: #ff8a80; --tk-red-bg: #3a1c1a;
-    --tk-ok: #7fd49a; --tk-ok-bg: #16301f; --tk-warn: #f1c35b; --tk-warn-bg: #352a0c; --tk-info: #8db8ff; --tk-info-bg: #14253f;
-  }
-}
-
-.tk-page, .tk-export { color: var(--tk-text); max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+.tk-page, .tk-export { color: var(--tk-text); }
 .tk-export { max-width: 560px; padding-top: 12vh; display: grid; gap: 16px; justify-items: start; }
 .tk-page__head h1, .tk-export h1 { margin: 0 0 4px; font-size: 1.6rem; }
 .tk-page__head--row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
@@ -58,8 +36,8 @@
 
 /* REP-09 */
 .tk-legs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
-.tk-leg { border: 1px solid var(--tk-border); border-radius: var(--tk-radius); padding: 16px; background: var(--tk-surface); display: grid; gap: 12px; }
-.tk-leg.has-red { border-color: var(--tk-red); }
+.tk-leg { border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; background: var(--tk-surface); display: grid; gap: 12px; }
+.tk-leg.has-red { box-shadow: 0 0 0 2px var(--attn-soft), var(--shadow); }
 .tk-leg__head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tk-leg__badges { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .tk-drop { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 14px; border: 1.5px dashed var(--tk-border); border-radius: var(--tk-radius); }
@@ -79,17 +57,17 @@
 .tk-field input, .tk-field textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--tk-border); border-radius: var(--tk-radius); background: var(--tk-surface); color: var(--tk-text); }
 .tk-field.is-missing input { border-color: var(--tk-warn); background: var(--tk-warn-bg); }
 .tk-field.is-red input { border-color: var(--tk-red); }
-.tk-locked { border: 1px solid var(--tk-border); border-radius: var(--tk-radius); padding: 20px; background: var(--tk-surface-2); display: grid; gap: 8px; justify-items: start; }
+.tk-locked { border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; background: #fff; display: grid; gap: 8px; justify-items: start; }
 
 /* REP-02 card */
-.tk-card { border: 1px solid var(--tk-border); border-radius: var(--tk-radius); padding: 16px; display: grid; gap: 8px; justify-items: start; background: var(--tk-surface); color: var(--tk-text); }
+.tk-card { border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: grid; gap: 8px; justify-items: start; background: var(--tk-surface); color: var(--tk-text); }
 .tk-card.is-locked { background: var(--tk-surface-2); }
 .tk-card h2 { margin: 0; font-size: 1.1rem; }
 .tk-card__state { margin: 0; font-weight: 600; }
 
 /* MEN-08 */
 .tk-toggle { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
-.tk-scroll { overflow-x: auto; margin: 16px 0; border: 1px solid var(--tk-border); border-radius: var(--tk-radius); }
+.tk-scroll { overflow-x: auto; margin: 16px 0; border-radius: var(--radius); box-shadow: var(--shadow); background: #fff; }
 .tk-table { width: 100%; border-collapse: collapse; background: var(--tk-surface); }
 .tk-table th, .tk-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--tk-border); vertical-align: top; }
 .tk-table thead th { background: var(--tk-surface-2); font-size: .85rem; color: var(--tk-muted); }

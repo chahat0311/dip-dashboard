@@ -234,14 +234,32 @@ export async function getFileUrl({ user, ticketId }) {
 }
 
 /** MEN-08 table. An addition to A3 section 5.6: GET /tickets?flagged=true&group_id=&limit=&cursor= */
-export async function listForReview({ user, flaggedOnly, groupId, limit = 50, cursor }) {
+const toLegDto = (r) => (r.leg_id
+  ? {
+      id: r.leg_id,
+      seq: r.leg_seq,
+      mode: r.leg_mode,
+      train_no: r.leg_train_no,
+      from: r.leg_from_station || r.leg_from_city,
+      to: r.leg_to_station || r.leg_to_city,
+      depart_at: r.leg_depart_at,
+    }
+  : null);
+const toGroupDto = (r) => ({ id: r.group_id, code: r.group_code, title: r.group_title });
+
+export async function listForReview({ user, flaggedOnly, status, groupId, limit = 50, cursor }) {
   const groupIds = await visibleGroupIds(user);
   if (groupId && groupIds && !groupIds.includes(Number(groupId))) return { items: [], next_cursor: null };
+  if (status === 'not_submitted') {
+    const legs = await repo.listMissingTickets(pool, { groupIds, groupId: groupId ? Number(groupId) : null });
+    return { items: legs.map((r) => ({ ticket: null, group: toGroupDto(r), leg: toLegDto(r), red_count: 0 })), next_cursor: null };
+  }
   const take = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const rows = await repo.listForReview(pool, {
     groupIds,
     groupId: groupId ? Number(groupId) : null,
     flaggedOnly,
+    status,
     limit: take,
     cursor: cursor ? Number(cursor) : null,
   });
@@ -249,18 +267,8 @@ export async function listForReview({ user, flaggedOnly, groupId, limit = 50, cu
   return {
     items: page.map((r) => ({
       ticket: toTicketDto(r),
-      group: { id: r.group_id, code: r.group_code, title: r.group_title },
-      leg: r.leg_id
-        ? {
-            id: r.leg_id,
-            seq: r.leg_seq,
-            mode: r.leg_mode,
-            train_no: r.leg_train_no,
-            from: r.leg_from_station || r.leg_from_city,
-            to: r.leg_to_station || r.leg_to_city,
-            depart_at: r.leg_depart_at,
-          }
-        : null,
+      group: toGroupDto(r),
+      leg: toLegDto(r),
       red_count: r.red_count,
     })),
     next_cursor: rows.length > take ? String(page[page.length - 1].id) : null,

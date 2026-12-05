@@ -234,6 +234,9 @@ export default function ItineraryPage({ user, onExpired }) {
         if (detail.itinerary.auto_check_status === 'Running') return;
         setCurrent(detail);
         setErrors(failedCheckMap(detail.auto_checks));
+        if (detail.itinerary.auto_check_status === 'Failed') {
+          setMessage({ text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' });
+        }
       }).catch(() => {});
     }, 2000);
     return () => clearInterval(timer);
@@ -252,10 +255,10 @@ export default function ItineraryPage({ user, onExpired }) {
     try {
       const detail = await api.submitItinerary(groupId, toPayload(legs), staysToPayload(stays));
       showSaved(detail);
-      const passed = detail.itinerary.auto_check_status === 'Passed';
-      setMessage(passed
-        ? { text: `Version ${detail.itinerary.version} submitted for review.`, tone: 'success' }
-        : { text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' });
+      const check = detail.itinerary.auto_check_status;
+      setMessage(check === 'Failed'
+        ? { text: 'Submitted, but the automatic check found problems. Fix the fields marked in red and submit again.', tone: 'error' }
+        : { text: `Version ${detail.itinerary.version} submitted for review.`, tone: 'success' });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (err.status === 401) { onExpired(); return; }

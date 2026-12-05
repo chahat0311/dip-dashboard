@@ -26,6 +26,12 @@ Netlify passes `/api/*` and `/health` through to the API, so the browser only ev
 2. **Site configuration → Environment variables**: add `API_ORIGIN` = the API address from step 1.4.
 3. Deploy. Open `https://<your-site>.netlify.app/health`: it should show the API's `ok`.
 
+## Signing in on the demo site
+
+`render.yaml` sets `DEMO_LOGIN=true`. The login page then shows **Demo site · test accounts only**, with one-click buttons for Head of DIP, Committee member, Group rep (G01) and Warden, plus a box for any other test roster email (e.g. `rep.g05@dip.example.test`, `committee2@dip.example.test`).
+
+Anyone who opens the site can sign in with these accounts, so keep only test data on a demo site. **Before real students use it, set `DEMO_LOGIN=false` and `SEED_ON_START=false`**, and sign in with Google (step 3).
+
 ## 3. Google sign-in
 
 1. Google Cloud Console → APIs & Services → Credentials → **OAuth client ID** (Web application).
@@ -45,4 +51,4 @@ The role is `head`, `committee`, `warden` or `rep`. For a rep, use the group's i
 
 - **Free Render services sleep when idle.** The first request after a while can take up to a minute, so refresh if the first page load fails.
 - **Uploaded files are lost on restart.** Ticket PDFs and exports are stored on the API's disk, which a free Render service clears whenever it restarts. To keep them, set `STORAGE_DRIVER=s3` and the S3 settings.
-- **The email login box is for local testing only.** It never works in production.
+- **The email login is off in production unless `DEMO_LOGIN=true`.** Locally it is on with `DEV_LOGIN=true` in `server/.env`.

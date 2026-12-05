@@ -5,6 +5,14 @@ import { accountErrorMessage } from './itineraryHelpers.js';
 import flameLogo from './assets/flame-logo.png';
 
 // Logo, product name, one action (Sign in with Google), roster rule stated up front.
+// One-click test accounts (from the seed), shown wherever the email login is on.
+const TEST_ACCOUNTS = [
+  ['Head of DIP', 'head@dip.example.test'],
+  ['Committee member', 'committee1@dip.example.test'],
+  ['Group rep (G01)', 'rep.g01@dip.example.test'],
+  ['Warden', 'warden@dip.example.test'],
+];
+
 export function LoginPage({ expired, onSignedIn }) {
   const [config, setConfig] = useState(null);
   const [email, setEmail] = useState('');
@@ -15,12 +23,12 @@ export function LoginPage({ expired, onSignedIn }) {
     api.authConfig().then(setConfig).catch(() => setConfig({ google: false, devLogin: false, unreachable: true }));
   }, []);
 
-  async function devSignIn(e) {
+  async function devSignIn(e, as = email) {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await api.devLogin(email);
+      await api.devLogin(as);
       onSignedIn();
     } catch (err) {
       setError(err.message);
@@ -44,14 +52,19 @@ export function LoginPage({ expired, onSignedIn }) {
         )}
         <p className="notice">Only accounts on the DIP roster can sign in.</p>
         {config?.unreachable && <p className="error">The server is not reachable. Is the API running?</p>}
-        {config && !config.google && !config.unreachable && (
+        {config && !config.google && !config.unreachable && !config.demo && (
           <p className="hint">Google sign-in is not set up on this server yet.</p>
         )}
 
         {config?.devLogin && (
           <form className="dev-login" onSubmit={devSignIn}>
-            <p className="dev-tag">Local testing only</p>
-            <label htmlFor="dev-email">Roster email</label>
+            <p className="dev-tag">{config.demo ? 'Demo site · test accounts only' : 'Local testing only'}</p>
+            <div className="demo-accounts">
+              {TEST_ACCOUNTS.map(([label, address]) => (
+                <button key={address} type="button" disabled={busy} onClick={(e) => devSignIn(e, address)}>{label}</button>
+              ))}
+            </div>
+            <label htmlFor="dev-email">Or any roster email</label>
             <input
               id="dev-email" type="email" required value={email} placeholder="rep.g03@dip.example.test"
               onChange={(e) => setEmail(e.target.value)}

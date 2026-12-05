@@ -3,6 +3,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { loadConfig } from '../src/authController.js';
 import { createApp } from '../src/app.js';
 import { validateItinerary } from '../src/itineraryController.js';
 import { autoCheck, formatWhen } from '../src/autoCheck.js';
@@ -266,7 +267,7 @@ describe('dev login', () => {
   test('/auth/config tells the login page which options exist', async () => {
     const { app } = makeApp();
     const res = await request(app).get('/api/v1/auth/config');
-    assert.deepEqual(res.body, { google: false, devLogin: true });
+    assert.deepEqual(res.body, { google: false, devLogin: true, demo: false });
   });
 });
 
@@ -306,6 +307,17 @@ describe('validateItinerary (S4.1)', () => {
     const legs = goodLegs();
     legs[0].depart_at = '2027-01-12T21:35';
     assert.equal(validateItinerary({ legs }).errors[0].field, 'depart_at');
+  });
+});
+
+describe('email login settings', () => {
+  test('production keeps the email login off unless DEMO_LOGIN is set', () => {
+    assert.equal(loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }).devLogin, false);
+    const demo = loadConfig({ NODE_ENV: 'production', DEMO_LOGIN: 'true' });
+    assert.equal(demo.devLogin, true);
+    assert.equal(demo.demo, true);
+    assert.equal(loadConfig({ DEV_LOGIN: 'true' }).devLogin, true);
+    assert.equal(loadConfig({ DEV_LOGIN: 'true' }).demo, false);
   });
 });
 

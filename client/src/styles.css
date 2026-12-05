@@ -153,3 +153,5 @@ fieldset { min-width: 0; }
 @media (max-width: 1000px) {
   .stay-grid, .plan-task, .plan-day-head, .leg-travel { grid-template-columns: 1fr 1fr; }
 }
+.demo-accounts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.demo-accounts button { font-size: .88rem; padding: 8px 10px; }

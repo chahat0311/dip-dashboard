@@ -1,0 +1,10 @@
+# Netlify hosts the React client. The Express API and Postgres run on Render (see render.yaml);
+# Netlify passes /api/* and /health through to the API, so the browser only ever talks to one address.
+# In Netlify set one environment variable: API_ORIGIN = the API's address, e.g. https://dip-api.onrender.com
+[build]
+  base = "client"
+  command = "npm run build && node scripts/netlify-redirects.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"

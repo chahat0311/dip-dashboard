@@ -20,8 +20,10 @@ export function loadConfig(env = process.env) {
       redirectUri: env.GOOGLE_REDIRECT_URI || 'http://localhost:3000/api/v1/auth/google/callback',
       enabled: Boolean(googleClientId && googleClientSecret),
     },
-    // Dev-only email login for local testing without Google keys. Never on in production.
-    devLogin: env.DEV_LOGIN === 'true' && !production,
+    // Email login with a roster address, for testing without Google keys: on locally with DEV_LOGIN=true.
+    // In production it stays off unless DEMO_LOGIN=true, for a demo site that holds test data only.
+    demo: production && env.DEMO_LOGIN === 'true',
+    devLogin: (env.DEV_LOGIN === 'true' && !production) || (production && env.DEMO_LOGIN === 'true'),
     sessionHours: Number(env.SESSION_HOURS) || 12,
   };
 }
@@ -209,7 +211,7 @@ export function authRoutes({ repos, google, config }) {
   }
 
   router.get('/auth/config', (_req, res) => {
-    res.json({ google: google.enabled, devLogin: config.devLogin });
+    res.json({ google: google.enabled, devLogin: config.devLogin, demo: Boolean(config.demo) });
   });
 
   router.get('/auth/google/start', (_req, res) => {
@@ -242,7 +244,7 @@ export function authRoutes({ repos, google, config }) {
     return ok ? res.redirect(`${config.clientUrl}/`) : fail('not_on_roster');
   });
 
-  // Local testing only (config.devLogin is never true in production): sign in as a roster email.
+  // Local testing, or a demo site with DEMO_LOGIN=true: sign in as a roster email.
   router.post('/auth/dev-login', async (req, res) => {
     if (!config.devLogin) return res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';

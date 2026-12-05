@@ -9,6 +9,12 @@ import sprint5b from './routes/sprint5b.js';
 import { constraintsRouter } from './controllers/constraints.js';
 import { trackingRouter } from './controllers/tracking.js';
 import { createNotificationRouter } from './components/c7-notifications/index.js';
+import pastProjects from './routes/pastProjects.js';
+import { createGroupsRouter } from './controllers/groups.js';
+import { createEditRequestRouter } from './controllers/editRequests.js';
+import { createDailyPlanRouter } from './controllers/dailyPlan.js';
+import { createPdfReadRouter } from './controllers/pdfRead.js';
+import { createWardenRouter } from './controllers/warden.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -25,7 +31,6 @@ export function createApp({
   // credentials: true lets the browser send the session cookie from the React app.
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
-  app.use('/api/v1/notifications', createNotificationRouter(pool));
 
   // T2 walking skeleton: proves React -> Express -> Postgres end to end.
   app.get('/health', async (_req, res) => {
@@ -49,11 +54,18 @@ export function createApp({
   app.use('/api/v1/files', localFilesRouter);
   app.use('/api/v1', auditDenials(pool));                                         // S7.2: log 401/403/404
   app.use(loadUser({ repos }));
+  app.use('/api/v1/notifications', createNotificationRouter(pool));                 // N1 (needs req.user, so after loadUser)
   app.use('/api/v1', authRoutes({ repos, google, config }));                     // S7.1
   app.use('/api/v1', itineraryRoutes({ repos, ...(now ? { now } : {}) }));        // S4.1, S4.2
   app.use('/api/v1', createReviewRouter(pool));                                  // S4.3
   app.use('/api/v1', sprint5b);                                                  // S5.1, S5.2, S2.1
   app.use('/api/v1/constraints', constraintsRouter);                             // S6.1
+  app.use('/api/v1', createGroupsRouter(pool));                                   // Home and Groups pages
+  app.use('/api/v1', createEditRequestRouter(pool));                              // Itinerary edit requests
+  app.use('/api/v1', createDailyPlanRouter(pool));                                // Day-by-day plan
+  app.use('/api/v1', createPdfReadRouter());                                      // Read a PDF into the itinerary form
+  app.use('/api/v1', createWardenRouter(pool));                                   // Warden home page
+  app.use('/api/v1', pastProjects);                                              // S3.1
   app.use('/api/v1', trackingRouter);                                            // S1.1, S1.2
 
   app.use((_req, res) => {

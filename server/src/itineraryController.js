@@ -1,5 +1,7 @@
-// S4.1: rep fills in the itinerary form and submits it; status becomes Pending review.
+// S4.1: rep fills in the itinerary form (travel legs and where they stay) and submits it; status becomes Pending review.
 // S4.2: the auto-check (autoCheck.js) runs on every submission and its results are stored.
+// Once the check has passed the itinerary is locked: the rep may only add legs or stays at the end (a new version),
+// or ask the committee to edit it (editRequests.js). If the check fails, the rep can edit it straight away.
 // A3 endpoints:
 //   POST /groups/:gid/itineraries     Rep (own group): submit a new version
 //   GET  /groups/:gid/itineraries     all versions for a group
@@ -29,6 +31,43 @@ function dateTime(v) {
   if (typeof v !== 'string' || !ISO_WITH_ZONE.test(v)) return null;
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (v) => typeof v === 'string' && ISO_DAY.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime());
+const isLink = (v) => /^https?:\/\/\S+$/i.test(v) && v.length <= 500;
+const MAX_STAYS = 20;
+
+// Where the group stays: hotel / hostel name, place, optional address and map link, check-in and check-out days.
+export function validateStays(raw) {
+  const errors = [];
+  if (raw === undefined || raw === null) return { stays: [], errors };
+  if (!Array.isArray(raw) || raw.length > MAX_STAYS) {
+    return { stays: [], errors: [{ stay: null, field: 'stays', message: `Add at most ${MAX_STAYS} stays.` }] };
+  }
+  const stays = raw.map((r, i) => {
+    const seq = i + 1;
+    const add = (field, message) => errors.push({ stay: seq, field, message });
+    const stay = {};
+    for (const [f, label, max] of [['name', 'Name', 120], ['state', 'State', MAX_TEXT], ['city', 'City', MAX_TEXT]]) {
+      const v = text(r?.[f]);
+      if (!v) add(f, `${label} is required.`);
+      else if (v.length > max) add(f, `${label} is too long.`);
+      stay[f] = v || '';
+    }
+    const address = text(r?.address);
+    if (address && address.length > 300) add('address', 'Address is too long.');
+    stay.address = address || null;
+    const link = text(r?.location_link);
+    if (link && !isLink(link)) add('location_link', 'Location link must start with http:// or https://');
+    stay.location_link = link || null;
+    for (const [f, label] of [['check_in', 'Check-in'], ['check_out', 'Check-out']]) {
+      if (!isDay(r?.[f])) add(f, `${label} date is required.`);
+      stay[f] = isDay(r?.[f]) ? r[f] : null;
+    }
+    return stay;
+  });
+  return { stays, errors };
 }
 
 export function validateItinerary(body) {
@@ -81,7 +120,36 @@ export function validateItinerary(body) {
     leg.arrive_at = arrive ? arrive.toISOString() : null;
     return leg;
   });
-  return { legs, errors };
+  const { stays, errors: stayErrors } = validateStays(body?.stays);
+  return { legs, stays, errors: [...errors, ...stayErrors] };
+}
+
+// ---------- Locked itineraries: only additions ----------
+// After the auto-check passes, a new version must keep every existing leg and stay as it is and add to the end.
+
+const LEG_KEYS = ['from_state', 'from_city', 'from_station', 'to_state', 'to_city', 'to_station', 'mode', 'train_no'];
+const STAY_KEYS = ['name', 'state', 'city', 'address', 'location_link'];
+const time = (v) => (v ? new Date(v).getTime() : null);
+const day = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
+
+export const sameLeg = (a, b) => LEG_KEYS.every((k) => (a[k] || null) === (b[k] || null))
+  && time(a.depart_at) === time(b.depart_at) && time(a.arrive_at) === time(b.arrive_at);
+const sameStay = (a, b) => STAY_KEYS.every((k) => (a[k] || null) === (b[k] || null))
+  && day(a.check_in) === day(b.check_in) && day(a.check_out) === day(b.check_out);
+
+export function isLocked(itinerary) {
+  return Boolean(itinerary) && (itinerary.status === 'Approved'
+    || (itinerary.status === 'Pending review' && itinerary.auto_check_status === 'Passed'));
+}
+
+/** null if the new version only adds legs/stays at the end of the locked one; otherwise a message. */
+export function onlyAdditions(old, next) {
+  const keeps = (a, b, same) => a.length <= b.length && a.every((x, i) => same(x, b[i]));
+  if (!keeps(old.legs, next.legs, sameLeg) || !keeps(old.stays, next.stays, sameStay)) {
+    return 'Your itinerary is locked. You can add legs or stays at the end, or ask the committee to let you edit it.';
+  }
+  if (next.legs.length === old.legs.length && next.stays.length === old.stays.length) return 'Nothing new was added.';
+  return null;
 }
 
 // ---------- Database queries ----------
@@ -122,9 +190,17 @@ export function createItineraryRepos(pool) {
       },
       async legs(itineraryId) {
         const { rows } = await pool.query(
-          `SELECT seq, from_state, from_city, from_station, to_state, to_city, to_station,
+          `SELECT id, seq, from_state, from_city, from_station, to_state, to_city, to_station,
                   mode, train_no, depart_at, arrive_at
              FROM itinerary_legs WHERE itinerary_id = $1 ORDER BY seq`,
+          [itineraryId],
+        );
+        return rows;
+      },
+      async stays(itineraryId) {
+        const { rows } = await pool.query(
+          `SELECT seq, name, state, city, address, location_link, check_in::text AS check_in, check_out::text AS check_out
+             FROM itinerary_stays WHERE itinerary_id = $1 ORDER BY seq`,
           [itineraryId],
         );
         return rows;
@@ -137,9 +213,9 @@ export function createItineraryRepos(pool) {
         );
         return rows;
       },
-      // One transaction: supersede the live version, insert the new one with its legs,
-      // store the auto-check results and set Passed or Failed.
-      async submit({ groupId, userId, legs, checks }) {
+      // One transaction: supersede the live version, insert the new one with its legs and stays,
+      // move tickets of unchanged legs across, store the auto-check results and set Passed or Failed.
+      async submit({ groupId, userId, legs, stays = [], checks }) {
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
@@ -148,11 +224,13 @@ export function createItineraryRepos(pool) {
           const { rows: [live] } = await client.query(
             `SELECT id, status FROM itineraries WHERE group_id = $1 AND status <> 'Superseded'`, [groupId],
           );
-          if (live?.status === 'Approved') {
-            await client.query('ROLLBACK');
-            return { conflict: 'already_approved' };
+          const { rows: oldLegs } = live
+            ? await client.query('SELECT * FROM itinerary_legs WHERE itinerary_id = $1', [live.id])
+            : { rows: [] };
+          if (live) {
+            await client.query(
+              `UPDATE itineraries SET status = 'Superseded', approved_by = NULL, approved_at = NULL WHERE id = $1`, [live.id]);
           }
-          if (live) await client.query(`UPDATE itineraries SET status = 'Superseded' WHERE id = $1`, [live.id]);
 
           const passed = checks.every((c) => c.passed);
           const { rows: [itinerary] } = await client.query(
@@ -163,12 +241,24 @@ export function createItineraryRepos(pool) {
             [groupId, passed ? 'Passed' : 'Failed', userId],
           );
           for (const [i, leg] of legs.entries()) {
-            await client.query(
+            const { rows: [added] } = await client.query(
               `INSERT INTO itinerary_legs (itinerary_id, seq, from_state, from_city, from_station,
                  to_state, to_city, to_station, mode, train_no, depart_at, arrive_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
               [itinerary.id, i + 1, leg.from_state, leg.from_city, leg.from_station, leg.to_state,
                 leg.to_city, leg.to_station, leg.mode, leg.train_no, leg.depart_at, leg.arrive_at],
+            );
+            // A ticket already uploaded for an unchanged leg stays with it.
+            const same = oldLegs.find((o) => sameLeg(o, leg));
+            if (same) {
+              await client.query('UPDATE tickets SET itinerary_id = $1, leg_id = $2 WHERE leg_id = $3', [itinerary.id, added.id, same.id]);
+            }
+          }
+          for (const [i, st] of stays.entries()) {
+            await client.query(
+              `INSERT INTO itinerary_stays (itinerary_id, seq, name, state, city, address, location_link, check_in, check_out)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+              [itinerary.id, i + 1, st.name, st.state, st.city, st.address, st.location_link, st.check_in, st.check_out],
             );
           }
           for (const c of checks) {
@@ -210,16 +300,17 @@ export function itineraryRoutes({ repos, now = () => new Date() }) {
   async function canRead(user, groupId) {
     if (user.role === 'head') return true;
     if (user.role === 'rep') return user.group_id === groupId;
-    if (user.role === 'committee' || user.role === 'fellow') return repos.groups.isAssigned(groupId, user.id);
+    if (user.role === 'committee') return repos.groups.isAssigned(groupId, user.id);
     return false; // warden: manifest only
   }
 
   async function details(itinerary) {
-    const [legs, autoChecks] = await Promise.all([
+    const [legs, stays, autoChecks] = await Promise.all([
       repos.itineraries.legs(itinerary.id),
+      repos.itineraries.stays(itinerary.id),
       repos.itineraries.checks(itinerary.id),
     ]);
-    return { itinerary, legs, auto_checks: autoChecks };
+    return { itinerary, legs, stays, auto_checks: autoChecks };
   }
 
   router.post('/groups/:gid/itineraries', requireUser, async (req, res) => {
@@ -227,18 +318,19 @@ export function itineraryRoutes({ repos, now = () => new Date() }) {
     if (req.user.role !== 'rep') return denied(req, res);
     if (groupId === null || req.user.group_id !== groupId) return notFound(res);
 
-    const { legs, errors } = validateItinerary(req.body);
+    const { legs, stays, errors } = validateItinerary(req.body);
     if (errors.length) {
       return res.status(422).json({ error: { code: 'validation', message: 'Please fix the highlighted fields.', fields: errors } });
     }
-    const constraints = await repos.constraints.listActive();
-    const checks = autoCheck(legs, { constraints, now: now() });
-    const result = await repos.itineraries.submit({ groupId, userId: req.user.id, legs, checks });
-    if (result.conflict) {
-      return res.status(409).json({
-        error: { code: 'already_approved', message: 'Your itinerary is already approved, so it cannot be resubmitted.' },
-      });
+    const live = (await repos.itineraries.listForGroup(groupId)).find((i) => i.status !== 'Superseded');
+    if (isLocked(live)) {
+      const old = { legs: await repos.itineraries.legs(live.id), stays: await repos.itineraries.stays(live.id) };
+      const problem = onlyAdditions(old, { legs, stays });
+      if (problem) return res.status(409).json({ error: { code: 'locked', message: problem } });
     }
+    const constraints = await repos.constraints.listActive();
+    const checks = autoCheck(legs, { constraints, now: now(), stays });
+    const result = await repos.itineraries.submit({ groupId, userId: req.user.id, legs, stays, checks });
     res.status(201).json(await details(result.itinerary));
   });
 

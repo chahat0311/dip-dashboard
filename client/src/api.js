@@ -32,7 +32,7 @@ export function createApi(fetchImpl = (...args) => fetch(...args), base = `${api
     logout: () => call('/auth/logout', { method: 'POST' }),
     listItineraries: (groupId) => call(`/groups/${groupId}/itineraries`),
     getItinerary: (id) => call(`/itineraries/${id}`),
-    submitItinerary: (groupId, legs) => call(`/groups/${groupId}/itineraries`, { method: 'POST', body: { legs } }),
+    submitItinerary: (groupId, legs, stays = []) => call(`/groups/${groupId}/itineraries`, { method: 'POST', body: { legs, stays } }),
   };
 }
 

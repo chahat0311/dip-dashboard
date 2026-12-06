@@ -4,8 +4,8 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';
-import { createNotificationRouter } from '../src/components/c7-notifications/index.js';
-import { createNotification, notifyGroupReps } from '../src/components/c7-notifications/notification.service.js';
+import { createNotificationRouter } from '../src/features/notifications/notification.routes.js';
+import { createNotification, notifyGroupReps } from '../src/features/notifications/notification.service.js';
 
 function createFakeDb() {
   const rows = [];

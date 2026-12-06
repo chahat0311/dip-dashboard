@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { apiBaseUrl, describeHealth, fetchHealth } from '../src/health.js';
+import { apiBaseUrl } from '../src/shared/api.js';
+import { describeHealth, fetchHealth } from '../src/features/health/health.js';
 
 describe('health helpers', () => {
   it('strips trailing slashes from the API URL', () => {

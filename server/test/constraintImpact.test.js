@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { impactOf, lockGroups, recheckConstraint } from '../src/services/constraintImpact.js';
+import { impactOf, lockGroups, recheckConstraint } from '../src/features/constraints/constraintImpact.js';
 
 const constraint = { id: '1', state: 'Rajasthan', city: 'Jaipur',
   start_date: '2027-02-02', end_date: '2027-02-04', reason: 'Travel restriction', status: 'active' };

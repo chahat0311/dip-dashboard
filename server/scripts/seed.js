@@ -1,7 +1,7 @@
 // Seeds 24 test groups plus users, roster, assignments and two sample itineraries.
 // Safe to run more than once: existing rows are left alone.
 import 'dotenv/config';
-import { createPool } from '../src/db.js';
+import { createPool } from '../src/shared/db.js';
 import { buildSeed } from '../db/seed-data.js';
 
 async function main() {

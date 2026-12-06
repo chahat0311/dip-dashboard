@@ -1,91 +1,44 @@
-// Top-level routing by path. Kept tiny on purpose (no router library yet):
-//   /health          T2 walking skeleton
-//   /account-error   S7.1 refused sign-in
-//   anything else    Login if signed out; otherwise the portal for the user's role
+// Top level: decides which page to show.
+//   /health          T2 walking skeleton (no sign-in)
+//   /account-error   S7.1 refused Google sign-in
+//   anything else    the Login page if signed out, otherwise the shell (top bar + menu) and the role's pages
+// The menu only shows what a role may open; the server still checks every request (US7).
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api } from './api.js';
-import { apiBaseUrl, describeHealth, fetchHealth } from './health.js';
-import { AccountErrorPage, LoginPage } from './LoginPage.jsx';
-import ItineraryPage from './ItineraryPage.jsx';
-import TicketsPage from './pages/rep/TicketsPage.jsx';
-import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx';
-import ManifestPage from './pages/manifest/ManifestPage.jsx';
-import TrackingMap from './pages/committee/TrackingMap.jsx';
-import NotificationBell from './components/notifications/NotificationBell.jsx';
-import PastProjectsPage from './pages/past-projects/PastProjectsPage.jsx';
+import { SESSION_EXPIRED } from './shared/api.js';
+import BackButton from './shared/ui/BackButton.jsx';
 import flameLogo from './assets/flame-logo.png';
-import BackButton from './components/ui/BackButton.jsx';
-import PlacesPage from './pages/PlacesPage.jsx';
-import HomePage from './pages/HomePage.jsx';
-import GroupsPage from './pages/groups/GroupsPage.jsx';
-import GroupDetailPage from './pages/groups/GroupDetailPage.jsx';
+import { logout, me } from './features/auth/auth.api.js';
+import { AccountErrorPage, LoginPage } from './features/auth/LoginPage.jsx';
+import HealthPage from './features/health/HealthPage.jsx';
+import HomePage from './features/home/HomePage.jsx';
+import GroupsPage from './features/groups/GroupsPage.jsx';
+import GroupDetailPage from './features/groups/GroupDetailPage.jsx';
+import ItineraryPage from './features/itinerary/ItineraryPage.jsx';
+import PlacesPage from './features/places/PlacesPage.jsx';
+import TicketsPage from './features/tickets/TicketsPage.jsx';
+import TicketVerificationPage from './features/tickets/TicketVerificationPage.jsx';
+import TrackingMap from './features/trip/TrackingMap.jsx';
+import ManifestPage from './features/manifest/ManifestPage.jsx';
+import PastProjectsPage from './features/past-projects/PastProjectsPage.jsx';
+import AccessLogPage from './features/access-log/AccessLogPage.jsx';
+import NotificationBell from './features/notifications/NotificationBell.jsx';
 
-// T2 walking skeleton (kept at /health).
-function HealthPage() {
-  const [result, setResult] = useState(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchHealth()
-      .catch((err) => ({ error: err.message }))
-      .then((r) => {
-        if (!cancelled) setResult(r);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
-  const checkAgain = () => {
-    setResult(null);
-    setAttempt((n) => n + 1);
-  };
-
-  const view = describeHealth(result);
-
-  return (
-    <main className="page">
-      <h1>DIP Dashboard</h1>
-      <p className="subtitle">Walking skeleton: React → Express /health → PostgreSQL</p>
-
-      <section className={`card ${view.tone}`} aria-live="polite">
-        <h2>{view.label}</h2>
-        <dl>
-          <dt>API</dt>
-          <dd><code>{apiBaseUrl()}/health</code></dd>
-          {result?.httpStatus !== undefined && (<><dt>HTTP status</dt><dd>{result.httpStatus}</dd></>)}
-          {result?.dbTime && (<><dt>Database time</dt><dd>{new Date(result.dbTime).toLocaleString()}</dd></>)}
-          {result?.latencyMs !== undefined && (<><dt>DB round trip</dt><dd>{result.latencyMs} ms</dd></>)}
-          {result?.error && (<><dt>Error</dt><dd>{result.error}</dd></>)}
-        </dl>
-        <button type="button" onClick={checkAgain}>Check again</button>
-      </section>
-    </main>
-  );
-}
-
-// Pages each role can open (A2: separate portals per role). The server still checks every request.
-// The map lives on the Home page (and opens full-size from "Show on map"), so it is not a menu item.
+// Menu per role (A2: a separate portal per role). The map lives on Home, so it is not a menu item.
 const HOME = ['/home', 'Home'];
 const STAFF_NAV = [HOME, ['/groups', 'Groups'], ['/committee/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']];
 const NAV = {
   rep: [HOME, ['/my-group', 'My group'], ['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']],
   committee: STAFF_NAV,
-  head: [...STAFF_NAV, ['/manifest', 'Travel manifest']],
+  head: [...STAFF_NAV, ['/manifest', 'Travel manifest'], ['/access-log', 'Access log']],
 };
 const STAFF = ['committee', 'head'];
+const ROLE_LABELS = { rep: 'Group Rep', committee: 'Committee member', head: 'Head of DIP' };
 
-const ROLE_LABELS = {
-  rep: 'Group Rep', committee: 'Committee member', head: 'Head of DIP',
-};
-
+// Top bar (logo, scope, menu, name, bell, sign out) around every signed-in page.
 function Shell({ user, onSignOut, children }) {
   const { pathname } = useLocation();
-  const scope = user.role === 'rep' ? `${user.group.code} workspace`
-    : user.role === 'head' ? 'All groups'
-      : 'Assigned groups only';
+  const scope = user.role === 'rep' ? `${user.group.code} workspace` : user.role === 'head' ? 'All groups' : 'Assigned groups only';
   return (
     <div className="shell">
       <header className="topbar">
@@ -115,25 +68,28 @@ export default function App() {
   const [expired, setExpired] = useState(false);
 
   const loadMe = useCallback(() => {
-    api.me().then((u) => { setExpired(false); setUser(u); }).catch(() => setUser(null));
+    me().then((u) => { setExpired(false); setUser(u); }).catch(() => setUser(null));
   }, []);
 
   useEffect(() => {
     if (path !== '/health' && path !== '/account-error') loadMe();
   }, [path, loadMe]);
 
-  const onExpired = useCallback(() => { setExpired(true); setUser(null); }, []);
+  // Any API call that answers 401 while signed in means the session ran out: back to the sign-in page.
+  useEffect(() => {
+    const onExpired = () => setUser((u) => { if (u) setExpired(true); return u ? null : u; });
+    window.addEventListener(SESSION_EXPIRED, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED, onExpired);
+  }, []);
 
   async function signOut() {
-    await api.logout().catch(() => {});
+    await logout().catch(() => {});
     setExpired(false);
     setUser(null);
   }
 
   if (path === '/health') return <HealthPage />;
-  if (path === '/account-error') {
-    return <AccountErrorPage reason={new URLSearchParams(window.location.search).get('reason')} />;
-  }
+  if (path === '/account-error') return <AccountErrorPage reason={new URLSearchParams(window.location.search).get('reason')} />;
   if (user === undefined) return <p className="hint center">Loading…</p>;
   if (!user) return <LoginPage expired={expired} onSignedIn={loadMe} />;
 
@@ -142,8 +98,8 @@ export default function App() {
       <Routes>
         {user.role === 'rep' && (
           <>
-            <Route path="/rep/itinerary" element={<ItineraryPage user={user} onExpired={onExpired} />} />
-            <Route path="/rep/tickets" element={<TicketsPage />} />
+            <Route path="/rep/itinerary" element={<ItineraryPage user={user} />} />
+            <Route path="/rep/tickets" element={<TicketsPage user={user} />} />
             <Route path="/my-group" element={<GroupDetailPage user={user} groupId={user.group_id} />} />
           </>
         )}
@@ -156,7 +112,8 @@ export default function App() {
           </>
         )}
         {user.role === 'head' && <Route path="/manifest" element={<ManifestPage />} />}
-        <Route path="/past-projects" element={<PastProjectsPage />} />
+        {user.role === 'head' && <Route path="/access-log" element={<AccessLogPage />} />}
+        <Route path="/past-projects" element={<PastProjectsPage user={user} />} />
         <Route path="/places" element={<PlacesPage user={user} />} />
         <Route path="/home" element={<HomePage user={user} />} />
         {/* Anything else goes to the role's first page. */}

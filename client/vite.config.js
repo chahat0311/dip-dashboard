@@ -1,9 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// The app calls the API at VITE_API_URL (default http://localhost:3000 in development; same site on Netlify).
 export default defineConfig({
   plugins: [react()],
-  // Some pages call the API with relative /api/v1 paths; in development forward them to the Express server.
-  server: { proxy: { '/api': process.env.VITE_API_URL || 'http://localhost:3000' } },
   test: { environment: 'node' },
 });

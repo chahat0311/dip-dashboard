@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accountErrorMessage, emptyLeg, failedCheckMap, fieldErrorMap, formatWhen, fromSaved, isoToLocal, localToIso, toPayload,
-} from '../src/itineraryHelpers.js';
-import { createApi } from '../src/api.js';
+  emptyLeg, failedCheckMap, fieldErrorMap, fromSaved, isoToLocal, localToIso, toPayload,
+} from '../src/features/itinerary/itineraryHelpers.js';
+import { accountErrorMessage } from '../src/features/auth/accountErrors.js';
+import { formatDateTimeIST } from '../src/shared/format.js';
+import { createApi } from '../src/shared/api.js';
 
 describe('itinerary form helpers (S4.1)', () => {
   it('starts a new leg where the previous one ended', () => {
@@ -38,7 +40,7 @@ describe('itinerary form helpers (S4.1)', () => {
   });
 
   it('formats dates as dd/mm/yyyy with 12-hour time (A2)', () => {
-    expect(formatWhen('2027-01-12T16:05:00Z')).toBe('12/01/2027 9:35 PM');
+    expect(formatDateTimeIST('2027-01-12T16:05:00Z')).toBe('12/01/2027, 09:35 PM');
   });
 });
 
@@ -60,7 +62,7 @@ describe('api client', () => {
       };
     };
     const api = createApi(fakeFetch, 'https://api.example.test/api/v1');
-    await expect(api.submitItinerary(3, [])).rejects.toMatchObject({ status: 422, fields: [{ leg: 1, field: 'to_city' }] });
+    await expect(api.post('/groups/3/itineraries', { legs: [] })).rejects.toMatchObject({ status: 422, fields: [{ leg: 1, field: 'to_city' }] });
     expect(calls[0].url).toBe('https://api.example.test/api/v1/groups/3/itineraries');
     expect(calls[0].opts.credentials).toBe('include');
   });

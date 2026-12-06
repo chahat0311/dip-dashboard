@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { badgeText, kindLabel, timeAgo } from '../src/lib/notificationFormat.js';
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../src/api/notifications.js';
+import { badgeText, kindLabel, timeAgo } from '../src/features/notifications/notificationFormat.js';
+import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../src/features/notifications/notifications.api.js';
 
 describe('notification display helpers', () => {
   it('caps the badge at 99+', () => {

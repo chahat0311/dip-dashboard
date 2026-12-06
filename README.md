@@ -4,18 +4,36 @@ Monorepo for the Discover India Project dashboard (CSIT306).
 
 ```
 client/   React + Vite single-page app
-server/   Express API + PostgreSQL (pg), SQL migrations, seed script
+server/   Express API + PostgreSQL (pg), pg-boss jobs, SQL migrations, seed scripts
 .github/  CI workflow (job: lint-and-test) and PR template
-render.yaml  Render Blueprint (Postgres + API + static site)
+render.yaml   Render Blueprint (Postgres + API + static site)
+netlify.toml  Netlify build for the client (needs API_ORIGIN)
 ```
 
-Sprint 5a enablers in this repo:
+## Code map
 
-| Story | What is here |
-|---|---|
-| T1 | `.github/workflows/ci.yml` runs ESLint and tests for client and server on every pull request, applies migrations and seed against a real Postgres, and builds the client. ESLint configs in `client/` and `server/`. |
-| T2 | `GET /health` in `server/src/app.js` runs `SELECT 1` on Postgres. `client/src/App.jsx` calls `VITE_API_URL/health` and shows the result. |
-| T3 | `server/db/migrations/*.sql` create roles, themes, groups, users, roster_entries, group_assignments, itineraries and itinerary_legs (fields from A3 Figure 4). `server/scripts/seed.js` creates 24 test groups (5 members each, with housing blocks), reps, committee members, assignments and two sample itineraries. |
+Code is grouped by feature. Each file starts with a short comment saying what it does.
+
+| Feature | Server (`server/src/features/`) | Client (`client/src/features/`) |
+|---|---|---|
+| Sign-in, roster, sessions | `auth/` | `auth/` |
+| Groups, roster, assignments | `groups/` | `groups/`, `home/` |
+| Itinerary, auto-check, committee review, edit requests, daily plan, ticket-PDF prefill | `itineraries/` | `itinerary/` |
+| Travel constraints: add, edit, allow again, change log and affected itineraries | `constraints/` | `places/` |
+| Ticket upload, parsing and red-flag checks | `tickets/` | `tickets/` |
+| Trip mode: check-ins, delays, geotagged photos, tracking map | `trip/` | `trip/` |
+| In-app notifications | `notifications/` | `notifications/` |
+| Past projects archive | `past-projects/` | `past-projects/` |
+| Travel manifest (xlsx) and travel summary | `manifest/` | `manifest/` |
+| Access log of refused requests (head only) | `access-log/` | `access-log/` |
+| Health check | `app.js` (`GET /health`) | `health/` |
+
+Shared building blocks:
+
+- `server/src/shared/`: database pool and transactions (`db.js`), HTTP errors and uploads (`http.js`), role and group access (`access.js`), India-time helpers (`ist.js`), job queue (`jobs.js`), file storage (`storage.js`).
+- `server/src/app.js` mounts every feature router; `index.js` starts the API, `worker.js` runs background jobs on their own (`workers.js` lists them).
+- `client/src/shared/`: the one API client (`api.js`), date formatting in IST (`format.js`), state and city lists (`places.js`), polling hook, small UI pieces and `styles.css`.
+- `client/src/App.jsx` holds the top bar and the routes for each role.
 
 ## Run it locally
 

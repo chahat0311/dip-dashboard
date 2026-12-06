@@ -1,0 +1,28 @@
+.dip-page { display: grid; gap: 12px; }
+.dip-page h2, .dip-hint { margin: 0; }
+.dip-hint { color: var(--muted); }
+.dip-map { width: 100%; height: min(62vh, 620px); min-height: 340px; border-radius: var(--radius); box-shadow: var(--shadow); z-index: 0; }
+.dip-table-wrap { overflow-x: auto; border-radius: var(--radius); box-shadow: var(--shadow); background: #fff; }
+.dip-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: var(--radius); overflow: hidden; }
+.dip-table th, .dip-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: left; }
+.dip-table thead th { background: var(--bg); color: var(--muted); font-size: .85rem; font-weight: 600; }
+.dip-table tbody tr:last-child td { border-bottom: 0; }
+.dip-row-alert { background: var(--attn-soft); }
+.dip-chip { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--navy-soft); color: var(--navy); white-space: nowrap; }
+.dip-chip.alert, .dip-notice.error { background: var(--attn-soft); color: var(--attn); }
+.dip-notice { padding: 10px 14px; border-radius: 10px; }
+.dip-row-focus { background: var(--navy-soft); font-weight: 600; }
+
+/* Focused map: map on the left, clickable group list on the right. */
+.dip-map-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.dip-map-layout { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+.dip-map-layout .dip-map { touch-action: pan-y pinch-zoom; }
+.dip-group-list { list-style: none; margin: 0; padding: 8px; display: grid; gap: 6px; max-height: min(62vh, 620px); overflow-y: auto;
+  background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); }
+.dip-group-list button { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 0; border-radius: 10px; background: none; box-shadow: none; }
+.dip-group-list button span { font-size: .84rem; color: var(--muted); }
+.dip-group-list button:hover:not(:disabled) { background: var(--navy-soft); box-shadow: none; }
+.dip-group-list button.is-selected { background: var(--navy); color: #fff; }
+.dip-group-list button.is-selected span { color: rgba(255, 255, 255, .85); }
+.dip-group-list button.is-late:not(.is-selected) { background: var(--attn-soft); }
+@media (max-width: 900px) { .dip-map-layout { grid-template-columns: 1fr; } }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requireRole, canAccessGroup } from '../src/middleware/accessControl.js';
+import { requireRole, canAccessGroup } from '../src/shared/access.js';
 
 function response() {
   return { statusCode: 200, status(n) { this.statusCode = n; return this; }, json() { return this; } };

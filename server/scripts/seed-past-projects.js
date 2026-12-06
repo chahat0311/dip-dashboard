@@ -5,10 +5,10 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pool } from '../src/db/index.js';
-import { titleKey } from '../src/components/c8-past-projects/past-project.clean.js';
-import { parseSpreadsheet } from '../src/components/c8-past-projects/past-project.import.js';
-import { upsertMany } from '../src/components/c8-past-projects/past-project.repository.js';
+import { pool } from '../src/shared/db.js';
+import { titleKey } from '../src/features/past-projects/past-project.clean.js';
+import { parseSpreadsheet } from '../src/features/past-projects/past-project.import.js';
+import { upsertMany } from '../src/features/past-projects/past-project.repository.js';
 
 const file = process.argv[2];
 if (!file) {

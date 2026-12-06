@@ -3,10 +3,10 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
-import { loadConfig } from '../src/authController.js';
+import { loadConfig } from '../src/features/auth/auth.js';
 import { createApp } from '../src/app.js';
-import { runItineraryCheck, validateItinerary } from '../src/itineraryController.js';
-import { autoCheck, formatWhen } from '../src/autoCheck.js';
+import { runItineraryCheck, validateItinerary } from '../src/features/itineraries/itinerary.routes.js';
+import { autoCheck, formatWhen } from '../src/features/itineraries/autoCheck.js';
 
 // ---------- Fakes ----------
 

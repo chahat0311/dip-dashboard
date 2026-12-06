@@ -2,7 +2,8 @@
 // and "today" is counted in India time.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanGeotag, todayIST } from '../src/controllers/geotags.js';
+import { cleanGeotag } from '../src/features/trip/geotags.routes.js';
+import { todayIST } from '../src/shared/ist.js';
 
 const NOW = new Date('2027-01-14T06:00:00Z'); // 11:30 IST
 

@@ -1,5 +1,5 @@
 // Mount:  app.use('/api/v1', pastProjectRoutes);   (after your session + CSRF middleware)
-// Read: every signed-in role except warden. Write (add, edit, delete, import): head only (A3 5.4).
+// Read: every signed-in role. Write (add, edit, delete, import): head only (A3 5.4).
 import express from 'express';
 import multer from 'multer';
 import { asyncHandler, HttpError, parseId } from '../../lib/httpError.js';
@@ -7,7 +7,7 @@ import { requireRole } from '../../middleware/requireRole.js';
 import * as service from './past-project.service.js';
 
 const router = express.Router();
-const READERS = requireRole('rep', 'committee', 'fellow', 'head');
+const READERS = requireRole('rep', 'committee', 'head');
 const WRITERS = requireRole('head');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: service.MAX_UPLOAD_BYTES, files: 1 } });

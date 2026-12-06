@@ -15,7 +15,7 @@ Sprint 5a enablers in this repo:
 |---|---|
 | T1 | `.github/workflows/ci.yml` runs ESLint and tests for client and server on every pull request, applies migrations and seed against a real Postgres, and builds the client. ESLint configs in `client/` and `server/`. |
 | T2 | `GET /health` in `server/src/app.js` runs `SELECT 1` on Postgres. `client/src/App.jsx` calls `VITE_API_URL/health` and shows the result. |
-| T3 | `server/db/migrations/*.sql` create roles, themes, groups, users, roster_entries, group_assignments, itineraries and itinerary_legs (fields from A3 Figure 4). `server/scripts/seed.js` creates 16 test groups with reps, committee members, Fellows, assignments and two sample itineraries. |
+| T3 | `server/db/migrations/*.sql` create roles, themes, groups, users, roster_entries, group_assignments, itineraries and itinerary_legs (fields from A3 Figure 4). `server/scripts/seed.js` creates 24 test groups (5 members each, with housing blocks), reps, committee members, assignments and two sample itineraries. |
 
 ## Run it locally
 
@@ -65,10 +65,8 @@ All emails end in `@dip.example.test` (a reserved domain, so nothing is ever del
 | Role | Emails |
 |---|---|
 | head | `head@` |
-| warden | `warden@` |
-| committee | `committee1@` to `committee4@` (4 groups each) |
-| fellow | `fellow1@` to `fellow4@` (4 groups each) |
-| rep | `rep.g01@` to `rep.g16@` (one per group) |
+| committee | `committee1@` to `committee4@` (6 groups each) |
+| rep | `rep.g01@` to `rep.g24@` (one per group) |
 
 G01 has an approved two-leg itinerary; G02 has one pending review.
 

@@ -1,5 +1,4 @@
-// N1 / REP-14: bell icon with unread badge for the shared header. Render it only for rep, committee,
-// fellow and head (the warden has no notifications and the API answers 403 for that role).
+// N1 / REP-14: bell icon with unread badge for the shared header (rep, committee and head).
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useNotifications } from '../../hooks/useNotifications.js';

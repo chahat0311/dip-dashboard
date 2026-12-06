@@ -19,6 +19,7 @@ export const GROUP_FILTERS = [
   ['none', 'No itinerary', (g) => !g.itinerary_status],
   ['tickets', 'Tickets pending', (g) => pendingTickets(g) > 0],
   ['delayed', 'Delayed 30+ min', (g) => g.delay_minutes > 30],
+  ['geotags', 'Missing geotags today', (g) => g.geotags_today < 3],
 ];
 
 /** Committee Tickets page, optionally for one group and one status. */

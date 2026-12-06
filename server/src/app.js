@@ -14,7 +14,8 @@ import { createGroupsRouter } from './controllers/groups.js';
 import { createEditRequestRouter } from './controllers/editRequests.js';
 import { createDailyPlanRouter } from './controllers/dailyPlan.js';
 import { createPdfReadRouter } from './controllers/pdfRead.js';
-import { createWardenRouter } from './controllers/warden.js';
+import { createTravelSummaryRouter } from './controllers/travelSummary.js';
+import { createGeotagRouter } from './controllers/geotags.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -64,7 +65,8 @@ export function createApp({
   app.use('/api/v1', createEditRequestRouter(pool));                              // Itinerary edit requests
   app.use('/api/v1', createDailyPlanRouter(pool));                                // Day-by-day plan
   app.use('/api/v1', createPdfReadRouter());                                      // Read a PDF into the itinerary form
-  app.use('/api/v1', createWardenRouter(pool));                                   // Warden home page
+  app.use('/api/v1', createTravelSummaryRouter(pool));                            // Head's travel manifest page
+  app.use('/api/v1', createGeotagRouter(pool));                                   // Trip mode and geotag photos
   app.use('/api/v1', pastProjects);                                              // S3.1
   app.use('/api/v1', trackingRouter);                                            // S1.1, S1.2
 

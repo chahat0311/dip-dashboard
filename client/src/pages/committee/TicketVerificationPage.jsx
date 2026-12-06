@@ -1,4 +1,4 @@
-// MEN-08 Committee > Tickets (committee, Fellow, Head). Route: <Route path="/committee/tickets" element={<TicketVerificationPage />} />
+// MEN-08 Committee > Tickets (committee and Head). Route: <Route path="/committee/tickets" element={<TicketVerificationPage />} />
 // Uses GET /tickets (added for this table); the server already limits rows to the caller's assigned groups.
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

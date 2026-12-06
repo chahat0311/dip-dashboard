@@ -1,5 +1,5 @@
 // Past projects (US3 / C8). Route: <Route path="/past-projects" element={<PastProjectsPage />} />
-// Everyone except the warden can read and filter. Only the Head sees add / edit / delete / upload (the server enforces it).
+// Everyone can read and filter. Only the Head sees add / edit / delete / upload (the server enforces it).
 import { useCallback, useEffect, useState } from 'react';
 import { getMe } from '../../api/http.js';
 import { deleteProject, getFilters, listProjects } from '../../api/pastProjects.js';

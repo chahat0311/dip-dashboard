@@ -1,10 +1,11 @@
 // Home dashboard: what needs this person's attention, by role. Every card links to the page that deals with it.
 //   Committee / Head: counts that open filtered pages, then the group map.
 //   Rep: their trip at a glance (next departure, itinerary, stays, next day's plan, places not allowed, members).
-//   Warden: students per housing block and the departures in time order.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getDailyPlan, getGroup, getWardenSummary, listGroups, listRestrictions } from '../api/groups.js';
+import { getDailyPlan, getGroup, getTripMode, listGroups, listRestrictions } from '../api/groups.js';
+import TripModeSwitch from '../components/geotag/TripModeSwitch.jsx';
+import TripPanel from '../components/geotag/TripPanel.jsx';
 import { formatDateTimeIST } from '../lib/format.js';
 import { dayLabel } from '../itineraryHelpers.js';
 import TrackingMap from './committee/TrackingMap.jsx';
@@ -29,12 +30,15 @@ function useLoad(load, key) {
   return [data, error];
 }
 
-function StaffHome() {
-  const [groups, error] = useLoad(() => listGroups().then((d) => d.items), 'staff');
+function StaffHome({ user }) {
+  const [version, setVersion] = useState(0); // bumped when trip mode changes, to reload the counts
+  const [data, error] = useLoad(() => Promise.all([listGroups().then((d) => d.items), getTripMode()]), version);
   if (error) return <p className="error">{error}</p>;
-  if (!groups) return <p className="hint">Loading…</p>;
+  if (!data) return <p className="hint">Loading…</p>;
+  const [groups, trip] = data;
   return (
     <>
+      <TripModeSwitch canChange={user.role === 'head'} onChange={() => setVersion((v) => v + 1)} />
       <div className="gp-stats">
         <Stat to="/groups" value={groups.length} label="Groups" />
         <Stat to="/groups?show=review" value={count(groups, (g) => g.itinerary_status === 'Pending review' && g.itinerary_check === 'Passed')} label="Itineraries to review" alert />
@@ -43,6 +47,7 @@ function StaffHome() {
         <Stat to={ticketsLink({ status: 'needs_change' })} value={sum(groups, 'tickets_flagged')} label="Tickets needing change" />
         <Stat to={ticketsLink({ status: 'not_submitted' })} value={sum(groups, 'tickets_missing')} label="Tickets not submitted" />
         <Stat to="/groups?show=delayed" value={count(groups, (g) => g.delay_minutes > 30)} label="Groups delayed 30+ min" alert />
+        {trip.on && <Stat to="/groups?show=geotags" value={count(groups, (g) => g.geotags_today < trip.geotags_per_day)} label={`Groups short of ${trip.geotags_per_day} geotags today`} alert />}
       </div>
       <TrackingMap />
     </>
@@ -50,9 +55,10 @@ function StaffHome() {
 }
 
 function RepHome({ user }) {
+  const [version, setVersion] = useState(0); // bumped after a check-in, delay or geotag, to refresh the cards
   const [data, error] = useLoad(() => Promise.all([
     getGroup(user.group_id), getDailyPlan(user.group_id).catch(() => ({ days: [] })), listRestrictions().catch(() => []),
-  ]), user.group_id);
+  ]), `${user.group_id}-${version}`);
   if (error) return <p className="error">{error}</p>;
   if (!data) return <p className="hint">Loading…</p>;
   const [{ group: g, members, legs, stays, checkins }, plan, restrictions] = data;
@@ -70,6 +76,8 @@ function RepHome({ user }) {
         <Link to="/my-group" className="gp-stat"><strong>{members.length}</strong><span>Members</span></Link>
         <Link to="/places" className={`gp-stat${restrictions.length ? ' alert' : ''}`}><strong>{restrictions.length}</strong><span>Places not allowed</span></Link>
       </div>
+
+      <TripPanel group={g} onChange={() => setVersion((v) => v + 1)} />
 
       <div className="home-grid">
         <article className="gp-box">
@@ -135,49 +143,12 @@ function RepHome({ user }) {
   );
 }
 
-function WardenHome() {
-  const [data, error] = useLoad(getWardenSummary, 'warden');
-  if (error) return <p className="error">{error}</p>;
-  if (!data) return <p className="hint">Loading…</p>;
-  const blocks = data.blocks.map((b) => b.block);
-  return (
-    <>
-      <div className="gp-stats">
-        <Link to="/warden/export" className="gp-stat"><strong>{data.students_leaving}</strong><span>Students leaving (approved trips)</span></Link>
-        {data.blocks.map((b) => (
-          <div key={b.block} className="gp-stat"><strong>{b.leaving} <small>/ {b.students}</small></strong><span>{b.block}: leaving / living there</span></div>
-        ))}
-      </div>
-      <article className="gp-box">
-        <div className="gp-box-head">
-          <h3>Departures, earliest first</h3>
-          <Link to="/warden/export">Download the Excel manifest →</Link>
-        </div>
-        {data.departures.length === 0 ? <p className="hint">No approved trips yet.</p> : (
-          <div className="dip-table-wrap">
-            <table className="dip-table">
-              <thead><tr><th>Date and time</th><th>Students</th><th>Groups</th>{blocks.map((b) => <th key={b}>{b}</th>)}</tr></thead>
-              <tbody>
-                {data.departures.map((d) => (
-                  <tr key={d.depart_at}><td>{formatDateTimeIST(d.depart_at)}</td><td><strong>{d.students}</strong></td><td>{d.groups.join(', ')}</td>
-                    {blocks.map((b) => <td key={b}>{d.blocks[b] ?? 0}</td>)}</tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </article>
-    </>
-  );
-}
-
 export default function HomePage({ user }) {
   return (
     <section className="gp-page">
       <h2>Welcome, {user.name}</h2>
       {user.role === 'rep' && <RepHome user={user} />}
-      {['committee', 'head'].includes(user.role) && <StaffHome />}
-      {user.role === 'warden' && <WardenHome />}
+      {['committee', 'head'].includes(user.role) && <StaffHome user={user} />}
     </section>
   );
 }

@@ -20,4 +20,21 @@ export function readPdf(kind, file) {
   form.append('file', file);
   return api.upload(`/pdf-read/${kind}`, form);
 }
-export const getWardenSummary = () => api.get('/warden/summary');
+export const getTravelSummary = () => api.get('/travel-summary');
+
+// Trip mode, geotags (photo with coordinates and time), check-ins and delays (US1)
+export const getTripMode = () => api.get('/trip-mode');
+export const setTripMode = (on) => api.put('/trip-mode', { on });
+export const listGeotags = (groupId, date) => api.get(`/groups/${groupId}/geotags${date ? `?date=${date}` : ''}`);
+export function uploadGeotag(groupId, photo, { lat, lon, accuracy, takenAt, place }) {
+  const form = new FormData();
+  form.append('photo', photo, 'geotag.jpg');
+  form.append('lat', String(lat));
+  form.append('lon', String(lon));
+  if (accuracy != null) form.append('accuracy', String(accuracy));
+  form.append('taken_at', takenAt);
+  if (place) form.append('place_label', place);
+  return api.upload(`/groups/${groupId}/geotags`, form);
+}
+export const postCheckin = (groupId, body) => api.post(`/groups/${groupId}/checkins`, body);
+export const postDelay = (groupId, body) => api.post(`/groups/${groupId}/delays`, body);

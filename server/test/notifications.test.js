@@ -67,7 +67,7 @@ function makeApp(db) {
 const as = (_unused, role, id) => (req) => req.set('x-test-role', role).set('x-test-user', String(id));
 
 describe('notification role rules', () => {
-  for (const [role, expected] of [['rep', 200], ['committee', 200], ['fellow', 200], ['head', 200], ['warden', 403]]) {
+  for (const [role, expected] of [['rep', 200], ['committee', 200], ['head', 200], ['fellow', 403], ['warden', 403]]) {
     test(`GET /notifications as ${role} -> ${expected}`, async () => {
       const db = createFakeDb();
       const res = await as(null, role, 1)(request(makeApp(db)).get('/api/v1/notifications'));
@@ -137,7 +137,7 @@ describe('notification endpoints', () => {
     db.add(1, 'a');
     db.add(1, 'b');
     db.add(2, 'other user');
-    const res = await as(null, 'fellow', 1)(request(makeApp(db)).post('/api/v1/notifications/mark-all-read'));
+    const res = await as(null, 'committee', 1)(request(makeApp(db)).post('/api/v1/notifications/mark-all-read'));
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, { updated: 2, unread_count: 0 });
     assert.equal(db.rows.find((r) => r.user_id === 2).read_at, null);

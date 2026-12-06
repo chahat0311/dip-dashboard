@@ -275,7 +275,7 @@ export async function listForReview({ user, flaggedOnly, status, groupId, limit 
   };
 }
 
-// ---------- verify / flag (committee, Fellow, Head for their groups) ----------
+// ---------- verify / flag (committee and Head for their groups) ----------
 export async function verifyTicket({ user, ticketId, note }) {
   const text = note == null ? null : String(note).trim();
   if (text && text.length > 500) throw new HttpError(422, 'VALIDATION', 'Keep the note under 500 characters.', { note: 'Too long' });

@@ -76,7 +76,7 @@ router.post('/groups/:gid/delays', requireRole('rep'), wrap(async (req, res) => 
   res.status(201).json(rows[0]);
 }));
 
-router.get('/tracking', requireRole('committee', 'fellow', 'head'), wrap(async (req, res) => {
+router.get('/tracking', requireRole('committee', 'head'), wrap(async (req, res) => {
   const { rows } = await db.query(
     `SELECT g.id AS group_id, g.code, g.title,
             c.kind, c.latitude::float8 AS latitude, c.longitude::float8 AS longitude, c.place_label, c.taken_at,

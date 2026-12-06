@@ -122,7 +122,7 @@ export const REVIEW_FILTERS = {
   awaiting: ['unreviewed'], approved: ['verified'], needs_change: ['flagged'], unapproved: ['unreviewed', 'flagged'],
 };
 
-/** Committee / Fellow / Head table (MEN-08). groupIds === null means all groups. Cursor = last ticket id. */
+/** Committee / Head table (MEN-08). groupIds === null means all groups. Cursor = last ticket id. */
 export async function listForReview(db, { groupIds, groupId, flaggedOnly, status, limit, cursor }) {
   const where = [];
   const params = [];

@@ -28,7 +28,7 @@ Netlify passes `/api/*` and `/health` through to the API, so the browser only ev
 
 ## Signing in on the demo site
 
-`render.yaml` sets `DEMO_LOGIN=true`. The login page then shows **Demo site · test accounts only**, with one-click buttons for Head of DIP, Committee member, Group rep (G01) and Warden, plus a box for any other test roster email (e.g. `rep.g05@dip.example.test`, `committee2@dip.example.test`).
+`render.yaml` sets `DEMO_LOGIN=true`. The login page then shows **Demo site · test accounts only**, with one-click buttons for Head of DIP, Committee member and Group rep (G01), plus a box for any other test roster email (e.g. `rep.g05@dip.example.test`, `committee2@dip.example.test`).
 
 Anyone who opens the site can sign in with these accounts, so keep only test data on a demo site. **Before real students use it, set `DEMO_LOGIN=false` and `SEED_ON_START=false`**, and sign in with Google (step 3).
 
@@ -45,10 +45,11 @@ INSERT INTO roster_entries (email, role_id, group_id)
 VALUES ('you@flame.edu.in', (SELECT id FROM roles WHERE code = 'head'), NULL);
 ```
 
-The role is `head`, `committee`, `warden` or `rep`. For a rep, use the group's id: `(SELECT id FROM groups WHERE code = 'G01')`.
+The role is `head`, `committee` or `rep`. For a rep, use the group's id: `(SELECT id FROM groups WHERE code = 'G01')`.
 
 ## Good to know
 
 - **Free Render services sleep when idle.** The first request after a while can take up to a minute, so refresh if the first page load fails.
 - **Uploaded files are lost on restart.** Ticket PDFs and exports are stored on the API's disk, which a free Render service clears whenever it restarts. To keep them, set `STORAGE_DRIVER=s3` and the S3 settings.
 - **The email login is off in production unless `DEMO_LOGIN=true`.** Locally it is on with `DEV_LOGIN=true` in `server/.env`.
+- **Geotags need HTTPS.** The camera and location only work on a secure address. The Netlify site is HTTPS, and `localhost` also works for local testing. Each rep posts 3 geotagged photos a day while the Head has **trip mode** on (Home page).

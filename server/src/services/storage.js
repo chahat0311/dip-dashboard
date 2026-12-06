@@ -9,10 +9,11 @@ import express from 'express';
 
 const DRIVER = process.env.STORAGE_DRIVER ?? 'local';
 const LOCAL_DIR = path.resolve(process.env.STORAGE_LOCAL_DIR ?? './storage');
-const KEY_RE = /^(tickets|exports)\/[0-9a-f-]{36}\.(pdf|xlsx)$/;
+const KEY_RE = /^(?:(?:tickets|exports)\/[0-9a-f-]{36}\.(?:pdf|xlsx)|photos\/[0-9a-f-]{36}\.jpg)$/; // photos: geotags
 const TYPES = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  jpg: 'image/jpeg',
 };
 
 export const newKey = (prefix, ext) => `${prefix}/${crypto.randomUUID()}.${ext}`;

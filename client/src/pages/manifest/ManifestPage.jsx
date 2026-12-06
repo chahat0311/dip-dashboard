@@ -1,10 +1,11 @@
-// Warden / Head export page: choose the departure dates to include (or all), then download the Excel manifest.
-// The file has three sheets: Students leaving (with housing block), By time (how many leave when, per block)
-// and All legs. Recent exports can be downloaded again.
+// Head's Travel manifest page: who is leaving and coming back, by housing block (TravelSummary), and the Excel
+// manifest: choose the departure dates to include (or all), then download. The file has four sheets:
+// Students leaving, Students returning (each with housing block), By time and All legs.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getExport, listExports, startManifestExport } from '../../api/exports.js';
 import { usePolling } from '../../hooks/usePolling.js';
 import { formatDateTimeIST } from '../../lib/format.js';
+import TravelSummary from './TravelSummary.jsx';
 import '../../styles/tickets.css';
 import '../../styles/groups.css';
 
@@ -84,9 +85,12 @@ export default function ExportPage() {
     <section className="gp-page">
       <header>
         <h1>Travel manifest</h1>
-        <p className="hint">An Excel file of approved trips, earliest first, with three sheets: <strong>Students leaving</strong> (each student with their housing block),
-          {' '}<strong>By time</strong> (how many students leave at each date and time, per block) and <strong>All legs</strong> (every journey, with reported delays).</p>
+        <p className="hint">Who is away on approved trips, by housing block, and when they leave and come back. The Excel file has four sheets:
+          {' '}<strong>Students leaving</strong> and <strong>Students returning</strong> (each student with their housing block), <strong>By time</strong> (how many
+          leave or come back at each date and time, per block) and <strong>All legs</strong> (every journey, with reported delays).</p>
       </header>
+
+      <TravelSummary />
 
       <article className="gp-box export-settings">
         <h3>Settings</h3>

@@ -18,6 +18,8 @@ const SUMMARY = `
          (SELECT count(*) FROM tickets t WHERE t.itinerary_id = it.id AND t.review_status = 'unreviewed')::int AS tickets_awaiting,
          (SELECT count(*) FROM tickets t WHERE t.itinerary_id = it.id AND t.review_status = 'flagged')::int AS tickets_flagged,
          (SELECT count(*) FROM tickets t WHERE t.itinerary_id = it.id AND t.review_status = 'verified')::int AS tickets_verified,
+         (SELECT count(*) FROM checkins p WHERE p.group_id = g.id AND p.photo_key IS NOT NULL
+            AND (p.taken_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date)::int AS geotags_today,
          c.place_label AS last_place, c.taken_at AS last_seen, COALESCE(d.minutes, 0) AS delay_minutes
     FROM groups g
     LEFT JOIN themes th ON th.id = g.theme_id

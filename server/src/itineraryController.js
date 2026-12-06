@@ -340,7 +340,7 @@ export function itineraryRoutes({ repos, now = () => new Date() }) {
     if (user.role === 'head') return true;
     if (user.role === 'rep') return user.group_id === groupId;
     if (user.role === 'committee') return repos.groups.isAssigned(groupId, user.id);
-    return false; // warden: manifest only
+    return false;
   }
 
   async function details(itinerary) {
@@ -377,16 +377,11 @@ export function itineraryRoutes({ repos, now = () => new Date() }) {
 
   router.get('/groups/:gid/itineraries', requireUser, async (req, res) => {
     const groupId = parseId(req.params.gid);
-    if (req.user.role === 'warden') return denied(req, res);
     if (groupId === null || !(await canRead(req.user, groupId))) return notFound(res);
     res.json({ items: await repos.itineraries.listForGroup(groupId) });
   });
 
   async function loadReadable(req, res) {
-    if (req.user.role === 'warden') {
-      await denied(req, res);
-      return null;
-    }
     const id = parseId(req.params.id);
     const itinerary = id === null ? null : await repos.itineraries.findById(id);
     if (!itinerary || !(await canRead(req.user, itinerary.group_id))) {

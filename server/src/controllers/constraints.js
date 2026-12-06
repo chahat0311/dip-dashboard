@@ -119,7 +119,7 @@ const canEdit = requireRole('committee', 'head');
 
 router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(404).json({ error: 'not_found', message: 'Constraint not found' })));
 
-router.get('/', requireRole('rep', 'committee', 'fellow', 'head'), wrap(async (req, res) => {
+router.get('/', requireRole('rep', 'committee', 'head'), wrap(async (req, res) => {
   const isRep = req.user.role === 'rep';
   const where = isRep || req.query.active === 'true' ? `WHERE status = 'active'` : '';
   const { rows } = await db.query(`SELECT ${COLS} FROM constraints ${where} ORDER BY start_date, id`);
@@ -178,7 +178,7 @@ router.post('/:id/withdraw', canEdit, wrap(async (req, res) => {
   res.json(row);
 }));
 
-router.get('/:id/log', requireRole('committee', 'fellow', 'head'), wrap(async (req, res) => {
+router.get('/:id/log', requireRole('committee', 'head'), wrap(async (req, res) => {
   await getConstraint(db, req.params.id);
   const { rows } = await db.query(
     `SELECT id, constraint_id, action, changed_by, changes, note, created_at
@@ -189,8 +189,8 @@ router.get('/:id/log', requireRole('committee', 'fellow', 'head'), wrap(async (r
 // ---------- S6.2: read what a change affected ----------
 // Refusals are logged once by S7.2's auditDenials (no extra access_log insert here).
 
-// Itineraries a constraint affects (active or cleared). Head: all groups; committee and Fellow: assigned groups.
-router.get('/:id/impacts', requireRole('committee', 'fellow', 'head'), wrap(async (req, res) => {
+// Itineraries a constraint affects (active or cleared). Head: all groups; committee: assigned groups.
+router.get('/:id/impacts', requireRole('committee', 'head'), wrap(async (req, res) => {
   await getConstraint(db, req.params.id);
   const { rows } = await db.query(
     `SELECT ci.*, i.group_id, i.status,
@@ -206,7 +206,7 @@ router.get('/:id/impacts', requireRole('committee', 'fellow', 'head'), wrap(asyn
 }));
 
 // The signed-in user's constraint notices, newest first. (Lives here until a general N1 inbox exists.)
-router.get('/notifications', requireRole('rep', 'fellow', 'committee', 'head'), wrap(async (req, res) => {
+router.get('/notifications', requireRole('rep', 'committee', 'head'), wrap(async (req, res) => {
   const { rows } = await db.query(
     'SELECT id, itinerary_id, message, created_at FROM constraint_notifications WHERE user_id = $1 ORDER BY id DESC',
     [req.user.id]);

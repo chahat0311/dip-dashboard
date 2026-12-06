@@ -14,7 +14,7 @@ export async function canAccessGroup(db, user, groupId) {
   if (!user || groupId == null) return false;
   if (user.role === 'head') return true;
   if (user.role === 'rep') return String(user.group_id ?? user.groupId) === String(groupId);
-  if (!['committee', 'fellow'].includes(user.role)) return false;
+  if (user.role !== 'committee') return false;
   const { rows } = await db.query(
     'SELECT group_id FROM group_assignments WHERE user_id = $1 AND group_id = $2',
     [user.id, groupId]);

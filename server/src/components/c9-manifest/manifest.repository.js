@@ -50,7 +50,7 @@ export async function markFailed(db, id, message) {
 
 /**
  * Approved-only legs with the latest reported delay, sorted strictly by departure date (IST), then group.
- * groupIds === null means all groups (warden, head); an array limits to assigned groups (committee).
+ * groupIds === null means all groups (head); an array limits to assigned groups (committee).
  * A delay report counts for a leg when it names that leg, or - if it names no leg - when it was filed
  * between 6 h before departure and 12 h after arrival. A leg-specific report wins over a general one.
  */

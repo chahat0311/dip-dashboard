@@ -10,7 +10,7 @@ import { AccountErrorPage, LoginPage } from './LoginPage.jsx';
 import ItineraryPage from './ItineraryPage.jsx';
 import TicketsPage from './pages/rep/TicketsPage.jsx';
 import TicketVerificationPage from './pages/committee/TicketVerificationPage.jsx';
-import ExportPage from './pages/warden/ExportPage.jsx';
+import ManifestPage from './pages/manifest/ManifestPage.jsx';
 import TrackingMap from './pages/committee/TrackingMap.jsx';
 import NotificationBell from './components/notifications/NotificationBell.jsx';
 import PastProjectsPage from './pages/past-projects/PastProjectsPage.jsx';
@@ -73,20 +73,19 @@ const STAFF_NAV = [HOME, ['/groups', 'Groups'], ['/committee/tickets', 'Tickets'
 const NAV = {
   rep: [HOME, ['/my-group', 'My group'], ['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']],
   committee: STAFF_NAV,
-  head: [...STAFF_NAV, ['/warden/export', 'Manifest export']],
-  warden: [HOME, ['/warden/export', 'Manifest export']],
+  head: [...STAFF_NAV, ['/manifest', 'Travel manifest']],
 };
 const STAFF = ['committee', 'head'];
 
 const ROLE_LABELS = {
-  rep: 'Group Rep', committee: 'Committee member', head: 'Head of DIP', warden: 'Warden',
+  rep: 'Group Rep', committee: 'Committee member', head: 'Head of DIP',
 };
 
 function Shell({ user, onSignOut, children }) {
   const { pathname } = useLocation();
   const scope = user.role === 'rep' ? `${user.group.code} workspace`
     : user.role === 'head' ? 'All groups'
-      : user.role === 'warden' ? 'Approved itineraries only' : 'Assigned groups only';
+      : 'Assigned groups only';
   return (
     <div className="shell">
       <header className="topbar">
@@ -99,7 +98,7 @@ function Shell({ user, onSignOut, children }) {
           {(NAV[user.role] || []).map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
         </nav>
         <span className="who">{user.name} · {ROLE_LABELS[user.role]}</span>
-        {user.role !== 'warden' && <NotificationBell />}
+        <NotificationBell />
         <button type="button" onClick={onSignOut}>Sign out</button>
       </header>
       <main className="page wide-page">
@@ -156,9 +155,9 @@ export default function App() {
             <Route path="/groups/:id" element={<GroupDetailPage user={user} />} />
           </>
         )}
-        {['warden', 'head'].includes(user.role) && <Route path="/warden/export" element={<ExportPage />} />}
-        {user.role !== 'warden' && <Route path="/past-projects" element={<PastProjectsPage />} />}
-        {user.role !== 'warden' && <Route path="/places" element={<PlacesPage user={user} />} />}
+        {user.role === 'head' && <Route path="/manifest" element={<ManifestPage />} />}
+        <Route path="/past-projects" element={<PastProjectsPage />} />
+        <Route path="/places" element={<PlacesPage user={user} />} />
         <Route path="/home" element={<HomePage user={user} />} />
         {/* Anything else goes to the role's first page. */}
         <Route path="*" element={<Navigate to={(NAV[user.role] || [['/']])[0][0]} replace />} />

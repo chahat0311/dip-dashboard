@@ -56,15 +56,21 @@ export async function recheckConstraint(tx, { before, after, changeId }) {
       SET active = EXCLUDED.active, reason = EXCLUDED.reason, checked_at = now()`,
     [after.id, itinerary.id, impact.active, impact.reason]);
 
-    // The current Rep and assigned Fellows only; respect the active roster.
-    await tx.query(`INSERT INTO constraint_notifications (change_id,itinerary_id,user_id,message)
+    // The group's Rep and its committee member; respect the active roster. Each new notice also goes to the
+    // N1 bell (notifications), so it shows up in the app, not only in this log.
+    const { rows: told } = await tx.query(`INSERT INTO constraint_notifications (change_id,itinerary_id,user_id,message)
       SELECT DISTINCT $1::bigint, $2::integer, u.id, $3::text FROM users u
       JOIN roster_entries re ON re.email = u.email AND re.active
       JOIN roles r ON r.id = re.role_id
       WHERE (r.code = 'rep' AND re.group_id = $4)
-        OR (r.code = 'fellow' AND EXISTS (SELECT 1 FROM group_assignments a
-          WHERE a.user_id = u.id AND a.group_id = $4 AND a.kind = 'fellow'))
-      ON CONFLICT (change_id,itinerary_id,user_id) DO NOTHING`,
+        OR (r.code = 'committee' AND EXISTS (SELECT 1 FROM group_assignments a
+          WHERE a.user_id = u.id AND a.group_id = $4 AND a.kind = 'committee'))
+      ON CONFLICT (change_id,itinerary_id,user_id) DO NOTHING
+      RETURNING user_id, message`,
     [changeId, itinerary.id, `Travel constraint updated: ${impact.reason}`, itinerary.group_id]);
+    for (const n of told) {
+      await tx.query(`INSERT INTO notifications (user_id, kind, subject_type, subject_id, body)
+        VALUES ($1, 'constraint_changed', 'itinerary', $2, $3)`, [n.user_id, itinerary.id, n.message]);
+    }
   }
 }

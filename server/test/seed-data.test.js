@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSeed, GROUP_COUNT, MEMBERS_PER_GROUP } from '../db/seed-data.js';
 
-test('seed builds 24 groups, each with a rep, 5 members with a housing block, and a committee member; no Fellows', () => {
+test('seed builds 24 groups, each with a rep, 5 members with a housing block, and a committee member; no Fellows or wardens', () => {
   const seed = buildSeed();
   assert.equal(GROUP_COUNT, 24);
   assert.equal(seed.groups.length, 24);
   assert.equal(new Set(seed.groups.map((g) => g.code)).size, 24);
   assert.equal(new Set(seed.members.map((m) => m.email)).size, 24 * MEMBERS_PER_GROUP);
-  assert.ok(!seed.users.some((u) => u.role === 'fellow'));
+  assert.ok(!seed.users.some((u) => ['fellow', 'warden'].includes(u.role)), 'no Fellows or wardens');
   for (const g of seed.groups) {
     assert.ok(seed.users.some((u) => u.role === 'rep' && u.group === g.code), `${g.code} has a rep`);
     assert.equal(seed.members.filter((m) => m.group === g.code && m.is_rep).length, 1, `${g.code} has one rep member`);

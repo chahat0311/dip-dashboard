@@ -54,3 +54,20 @@ label.inline { display: inline-flex; align-items: center; gap: 8px; color: var(-
 .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .gp-box .big { font-size: 1.6rem; font-weight: 700; color: var(--navy-dark); }
 .gp-stat small { font-size: .95rem; color: var(--muted); font-weight: 500; }
+
+/* Trip mode and geotags */
+.trip-panel { display: grid; gap: 12px; }
+.trip-panel > h3 { margin: 0; }
+.trip-off { margin: 0; }
+.attn-box { box-shadow: 0 0 0 2px var(--attn-soft), var(--shadow); }
+.trip-switch.is-on { box-shadow: inset 0 0 0 2px var(--gold), var(--shadow); }
+.geotag-strip { display: flex; gap: 10px; flex-wrap: wrap; }
+.geotag-strip a { display: grid; gap: 4px; width: 96px; color: var(--muted); font-size: .78rem; text-decoration: none; }
+.geotag-strip img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; box-shadow: var(--shadow); }
+.geotag-strip.large a { width: 220px; }
+.geotag-strip.large img { width: 220px; height: 150px; }
+.camera { width: min(720px, 100%); }
+.camera-view { position: relative; border-radius: 12px; overflow: hidden; background: #000; }
+.camera-view video, .camera-view img { display: block; width: 100%; max-height: 65vh; object-fit: contain; }
+.camera-stamp { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 10px 14px;
+  background: rgba(8, 30, 50, .72); border-left: 6px solid var(--gold); color: #fff; font-weight: 600; font-size: .9rem; }

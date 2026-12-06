@@ -5,7 +5,7 @@ import { requireRole } from '../../middleware/requireRole.js';
 import * as service from './manifest.service.js';
 
 const router = express.Router();
-const EXPORTERS = requireRole('warden', 'committee', 'head'); // Fellows are not allowed to export (A3 1.3)
+const EXPORTERS = requireRole('committee', 'head');
 
 router.post('/exports/manifest', EXPORTERS, asyncHandler(async (req, res) => {
   const job = await service.requestManifest({

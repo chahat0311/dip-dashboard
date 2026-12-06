@@ -16,8 +16,8 @@ const singlePdf = (req, res, next) =>
     return next(new HttpError(422, 'VALIDATION', 'Could not read the upload.', { file: err.message }));
   });
 
-const ALL_VIEWERS = requireRole('rep', 'committee', 'fellow', 'head');
-const REVIEWERS = requireRole('committee', 'fellow', 'head');
+const ALL_VIEWERS = requireRole('rep', 'committee', 'head');
+const REVIEWERS = requireRole('committee', 'head');
 
 // S5.1 - Rep uploads a ticket for an Approved itinerary
 router.post('/itineraries/:id/tickets', requireRole('rep'), singlePdf, asyncHandler(async (req, res) => {

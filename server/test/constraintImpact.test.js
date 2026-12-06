@@ -55,7 +55,7 @@ test('recheck flags affected itinerary without revoking approval and sends scope
   assert.equal(notices.length, 1);
   assert.equal(notices[0].params[3], 7);
   assert.match(notices[0].sql, /r.code = 'rep'/);
-  assert.match(notices[0].sql, /a.kind = 'fellow'/);
+  assert.match(notices[0].sql, /a.kind = 'committee'/);
   assert.match(notices[0].sql, /ON CONFLICT .* DO NOTHING/);
 });
 test('withdrawal clears flag but a different active constraint still fails auto-check', async () => {

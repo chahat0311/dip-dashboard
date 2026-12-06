@@ -8,6 +8,7 @@ import { decideEditRequest, decideItinerary, getGroup } from '../../api/groups.j
 import ReasonDialog from '../../components/ui/ReasonDialog.jsx';
 import Submitted from '../../components/ui/Submitted.jsx';
 import DailyPlan from '../../components/itinerary/DailyPlan.jsx';
+import GeotagGallery from '../../components/geotag/GeotagGallery.jsx';
 import { dayLabel } from '../../itineraryHelpers.js';
 import { formatDateTimeIST } from '../../lib/format.js';
 import { pendingTickets, ticketLabel, ticketsLink } from './groupLabels.js';
@@ -129,6 +130,11 @@ export default function GroupDetailPage({ user, groupId }) {
         )}
       </article>
 
+      <article className="gp-box" id="geotags">
+        <h3>Geotags</h3>
+        <GeotagGallery groupId={g.id} />
+      </article>
+
       <div className="home-grid">
         <article className="gp-box">
           <h3>Where they stay</h3>
@@ -150,7 +156,7 @@ export default function GroupDetailPage({ user, groupId }) {
         )}
       </div>
 
-      {user.role === 'head' && <p><Link to="/warden/export">Export the travel manifest →</Link></p>}
+      {user.role === 'head' && <p><Link to="/manifest">Open the travel manifest →</Link></p>}
 
       {askChanges && (
         <ReasonDialog

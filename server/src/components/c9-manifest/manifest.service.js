@@ -1,5 +1,6 @@
 // C9 Manifest Export (S2.1): Excel manifest of approved itineraries, < 10 s. Three sheets, earliest first:
-//   Students leaving (one row per student, with housing block), By time (how many leave when, per block), All legs.
+//   Students leaving and Students returning (one row per student, with housing block), By time (how many leave
+//   and come back when, per block), All legs.
 // Default path: queue a high-priority pg-boss job. Fallback (A3 3.5): generate synchronously inside the request
 // when the queue is unavailable or MANIFEST_SYNC=true.
 import ExcelJS from 'exceljs';
@@ -10,7 +11,7 @@ import { enqueue, QUEUES } from '../../jobs/boss.js';
 import { visibleGroupIds } from '../../services/scope.js';
 import { newKey, putObject, signedUrl } from '../../services/storage.js';
 import * as repo from './manifest.repository.js';
-import { byDepartureTime, studentDepartures } from '../../services/departures.js';
+import { byTime, studentTravel } from '../../services/departures.js';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const DELAY_HIGHLIGHT_MINUTES = 30; // A1 US1: delays over 30 minutes are highlighted
@@ -47,7 +48,7 @@ export async function requestManifest({ user, format = 'xlsx', from, to }) {
     throw new HttpError(422, 'VALIDATION', 'The start date is after the end date.', { from: 'Must be on or before the end date' });
   }
 
-  // scope is fixed at request time: warden and head see all approved groups, committee its assigned groups
+  // scope is fixed at request time: the head sees all approved groups, committee its assigned groups
   const groupIds = await visibleGroupIds(user);
   const job = await repo.insertJob(pool, { requestedBy: user.id, format, fromDate, toDate });
 
@@ -68,8 +69,12 @@ export async function generateManifest({ jobId, groupIds }) {
   if (!(await repo.markRunning(pool, jobId))) return;
   try {
     const range = { groupIds, fromDate: job.from_date, toDate: job.to_date };
-    const [rows, students] = await Promise.all([repo.fetchManifestRows(pool, range), studentDepartures(pool, range)]);
-    const buffer = await buildWorkbook(rows, students);
+    const [rows, leaving, returning] = await Promise.all([
+      repo.fetchManifestRows(pool, range),
+      studentTravel(pool, { ...range, which: 'leaving' }),
+      studentTravel(pool, { ...range, which: 'returning' }),
+    ]);
+    const buffer = await buildWorkbook(rows, leaving, returning);
     const key = newKey('exports', 'xlsx');
     await putObject(key, buffer, XLSX_MIME);
     await repo.markReady(pool, jobId, key);
@@ -89,15 +94,10 @@ function styleHeader(ws) {
 const legLabel = (r) => `${r.mode ? r.mode[0].toUpperCase() + r.mode.slice(1) : 'Travel'}${r.train_no ? ` ${r.train_no}` : ''}`;
 const ist = (when) => new Date(`${istDate(when)}T00:00:00Z`); // UTC midnight so Excel shows the IST calendar date
 
-async function buildWorkbook(rows, students) {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'DIP Dashboard';
-  wb.created = new Date();
-  const place = (station, city) => [station, city].filter(Boolean).join(', ');
-
-  // 1. Every student leaving campus, earliest departure first, with their housing block.
-  const st = wb.addWorksheet('Students leaving', { views: [{ state: 'frozen', ySplit: 1 }] });
-  st.columns = [
+// One row per student, earliest first, with their housing block.
+function studentSheet(wb, name, rows, place) {
+  const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = [
     { header: 'Date', key: 'date', width: 13, style: { numFmt: 'dd/mm/yyyy' } },
     { header: 'Time', key: 'time', width: 11 },
     { header: 'Student', key: 'student', width: 24 },
@@ -107,32 +107,48 @@ async function buildWorkbook(rows, students) {
     { header: 'To', key: 'to', width: 24 },
     { header: 'Travel', key: 'travel', width: 16 },
   ];
-  for (const r of students) {
-    st.addRow({
-      date: ist(r.depart_at), time: to12h(istTime(r.depart_at)), student: `${r.student}${r.is_rep ? ' (GR)' : ''}`,
+  for (const r of rows) {
+    ws.addRow({
+      date: ist(r.at), time: to12h(istTime(r.at)), student: `${r.student}${r.is_rep ? ' (GR)' : ''}`,
       block: r.housing_block, group: `${r.group_code} - ${r.group_title}`,
       from: place(r.from_station, r.from_city), to: place(r.to_station, r.to_city), travel: legLabel(r),
     });
   }
-  styleHeader(st);
+  styleHeader(ws);
+}
 
-  // 2. How many students leave at each date and time, with the split by housing block.
+async function buildWorkbook(rows, leaving, returning) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'DIP Dashboard';
+  wb.created = new Date();
+  const place = (station, city) => [station, city].filter(Boolean).join(', ');
+
+  // 1 and 2. Every student leaving campus, and coming back, earliest first.
+  studentSheet(wb, 'Students leaving', leaving, place);
+  studentSheet(wb, 'Students returning', returning, place);
+
+  // 3. How many students leave and come back at each date and time, with the split by housing block.
   const tm = wb.addWorksheet('By time', { views: [{ state: 'frozen', ySplit: 1 }] });
-  const blocks = [...new Set(students.map((r) => r.housing_block))].sort();
+  const blocks = [...new Set([...leaving, ...returning].map((r) => r.housing_block))].sort();
   tm.columns = [
     { header: 'Date', key: 'date', width: 13, style: { numFmt: 'dd/mm/yyyy' } },
     { header: 'Time', key: 'time', width: 11 },
-    { header: 'Students leaving', key: 'students', width: 17 },
+    { header: 'Direction', key: 'direction', width: 12 },
+    { header: 'Students', key: 'students', width: 10 },
     { header: 'Groups', key: 'groups', width: 18 },
     ...blocks.map((b) => ({ header: b, key: b, width: 11 })),
   ];
-  for (const slot of byDepartureTime(students)) {
-    tm.addRow({ date: ist(slot.depart_at), time: to12h(istTime(slot.depart_at)), students: slot.students,
+  const slots = [
+    ...byTime(leaving).map((x) => ({ ...x, direction: 'Leaving' })),
+    ...byTime(returning).map((x) => ({ ...x, direction: 'Returning' })),
+  ].sort((a, b) => new Date(a.at) - new Date(b.at));
+  for (const slot of slots) {
+    tm.addRow({ date: ist(slot.at), time: to12h(istTime(slot.at)), direction: slot.direction, students: slot.students,
       groups: slot.groups.join(', '), ...Object.fromEntries(blocks.map((b) => [b, slot.blocks[b] ?? 0])) });
   }
   styleHeader(tm);
 
-  // 3. Every leg of every approved trip, by date then group (the original manifest).
+  // 4. Every leg of every approved trip, by date then group (the original manifest).
   const ws = wb.addWorksheet('All legs', { views: [{ state: 'frozen', ySplit: 1 }] });
   ws.columns = [
     { header: 'Date', key: 'date', width: 13, style: { numFmt: 'dd/mm/yyyy' } },

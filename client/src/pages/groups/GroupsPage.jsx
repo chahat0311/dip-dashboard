@@ -2,7 +2,7 @@
 // The card opens the group's page; each tag on a card opens the page for that tag.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { listGroups } from '../../api/groups.js';
+import { getTripMode, listGroups } from '../../api/groups.js';
 import { GROUP_FILTERS, pendingTickets, ticketsLink } from './groupLabels.js';
 import '../../styles/groups.css';
 
@@ -13,8 +13,11 @@ export default function GroupsPage() {
   const navigate = useNavigate();
   const show = params.get('show') || 'all';
 
+  const [trip, setTrip] = useState(null);
+
   useEffect(() => {
     listGroups().then((d) => setGroups(d.items)).catch((e) => setError(e.message));
+    getTripMode().then(setTrip).catch(() => {});
   }, []);
 
   const [, , test] = GROUP_FILTERS.find(([key]) => key === show) || GROUP_FILTERS[0];
@@ -31,7 +34,7 @@ export default function GroupsPage() {
 
       {groups && (
         <nav className="gp-tabs" aria-label="Filter groups">
-          {GROUP_FILTERS.map(([key, label, t]) => (
+          {GROUP_FILTERS.filter(([key]) => key !== 'geotags' || trip?.on).map(([key, label, t]) => (
             <button key={key} type="button" className={key === show ? 'active' : ''} aria-pressed={key === show}
               onClick={() => setParams(key === 'all' ? {} : { show: key })}>
               {label} <span>{groups.filter(t).length}</span>
@@ -52,6 +55,11 @@ export default function GroupsPage() {
               {pendingTickets(g) > 0 && (
                 <Link to={ticketsLink({ group: g.id, status: g.tickets_missing ? 'not_submitted' : 'unapproved' })} onClick={stop} className="tag">
                   {pendingTickets(g)} ticket{pendingTickets(g) > 1 ? 's' : ''} pending
+                </Link>
+              )}
+              {trip?.on && (
+                <Link to={`/groups/${g.id}#geotags`} onClick={stop} className={`tag${g.geotags_today < trip.geotags_per_day ? ' attn' : ''}`}>
+                  Geotags {g.geotags_today}/{trip.geotags_per_day}
                 </Link>
               )}
               {g.delay_minutes > 30 && (

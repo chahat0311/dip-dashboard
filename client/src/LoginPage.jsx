@@ -10,7 +10,6 @@ const TEST_ACCOUNTS = [
   ['Head of DIP', 'head@dip.example.test'],
   ['Committee member', 'committee1@dip.example.test'],
   ['Group rep (G01)', 'rep.g01@dip.example.test'],
-  ['Warden', 'warden@dip.example.test'],
 ];
 
 export function LoginPage({ expired, onSignedIn }) {

@@ -14,7 +14,7 @@ export async function getMinTransitMinutes(db) {
 }
 
 // C7 (Notifications and Email): "ticket flagged" notice. No-op until C7's service is wired in.
-// A3 5.2 / A2 REP-14: in-app notice for the Rep, committee and Fellows; email to the Rep only.
+// A3 5.2 / A2 REP-14: in-app notice for the Rep and committee; email to the Rep only.
 // eslint-disable-next-line no-unused-vars
 export async function notifyTicketFlagged(db, ticket, redChecks) {
   // await notificationService.ticketFlagged({ db, ticketId: ticket.id, groupId: ticket.group_id, checks: redChecks });

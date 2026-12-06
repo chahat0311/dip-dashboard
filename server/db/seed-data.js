@@ -49,7 +49,7 @@ export const MEMBERS_PER_GROUP = 5;
 
 export const GROUP_COUNT = 24;
 const COMMITTEE_COUNT = 4;
-// Campus housing blocks, for the warden's view of who is leaving from where.
+// Campus housing blocks, for the head's view of who is leaving from where.
 export const BLOCKS = ['Block A', 'Block B', 'Block C', 'Block D', 'Block E', 'Block F'];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -66,7 +66,6 @@ export function buildSeed(year = 2027) {
 
   const users = [
     { email: 'head@dip.example.test', name: 'Head of DIP', role: 'head', group: null },
-    { email: 'warden@dip.example.test', name: 'Campus Warden', role: 'warden', group: null },
   ];
   for (let i = 1; i <= COMMITTEE_COUNT; i++) {
     users.push({ email: `committee${i}@dip.example.test`, name: `Committee Member ${i}`, role: 'committee', group: null });

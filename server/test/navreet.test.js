@@ -549,9 +549,9 @@ describe('reading itineraries', () => {
     assert.equal((await request(app).get('/api/v1/itineraries/1').set('Cookie', fellow)).status, 404);
   });
 
-  test('the warden is denied', async () => {
+  test('an old warden account sees nothing (wardens are not users any more)', async () => {
     const { app } = await submitted();
     const warden = await signInAs(request(app), 'warden@dip.example.test');
-    assert.equal((await request(app).get('/api/v1/groups/1/itineraries').set('Cookie', warden)).status, 403);
+    assert.equal((await request(app).get('/api/v1/groups/1/itineraries').set('Cookie', warden)).status, 404);
   });
 });

@@ -11,7 +11,7 @@ function decisionError(itinerary, decision, body, isLatest) {
 
 export function createReviewRouter(db) {
   const router = express.Router();
-  const reviewers = requireRole('committee', 'fellow', 'head');
+  const reviewers = requireRole('committee', 'head');
   const approvers = requireRole('committee', 'head');
   const validId = value => /^\d+$/.test(String(value));
   const scope = `($2::boolean OR i.group_id IN

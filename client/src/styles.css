@@ -126,7 +126,10 @@ fieldset { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .submitted, .submitted circle, .submitted path, .dialog { animation: none; stroke-dashoffset: 0; } }
 
 /* Narrow screens: the top bar wraps onto two lines instead of squashing. */
-.topbar .nav a, .topbar .who { white-space: nowrap; }
+.topbar .nav a, .topbar .who, .topbar > button { white-space: nowrap; }
+/* Long names shrink with an ellipsis so the nav stays on one line on laptops. */
+.topbar .nav { flex-shrink: 0; }
+.topbar .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1280px) {
   .topbar { flex-wrap: wrap; row-gap: 8px; }
   .topbar .nav { order: 5; width: 100%; }

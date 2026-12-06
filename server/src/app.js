@@ -16,6 +16,7 @@ import { createDailyPlanRouter } from './controllers/dailyPlan.js';
 import { createPdfReadRouter } from './controllers/pdfRead.js';
 import { createTravelSummaryRouter } from './controllers/travelSummary.js';
 import { createGeotagRouter } from './controllers/geotags.js';
+import { createAccessLogRouter } from './controllers/accessLog.js';
 
 // Build the Express app. The pool, repositories, Google client and clock are injected
 // so tests can pass fakes and run without a database or a network.
@@ -69,6 +70,7 @@ export function createApp({
   app.use('/api/v1', createGeotagRouter(pool));                                   // Trip mode and geotag photos
   app.use('/api/v1', pastProjects);                                              // S3.1
   app.use('/api/v1', trackingRouter);                                            // S1.1, S1.2
+  app.use('/api/v1', createAccessLogRouter(pool));                                // US7 access log (Head only)
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });

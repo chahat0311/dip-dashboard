@@ -181,8 +181,9 @@ router.post('/:id/withdraw', canEdit, wrap(async (req, res) => {
 router.get('/:id/log', requireRole('committee', 'head'), wrap(async (req, res) => {
   await getConstraint(db, req.params.id);
   const { rows } = await db.query(
-    `SELECT id, constraint_id, action, changed_by, changes, note, created_at
-     FROM constraint_change_log WHERE constraint_id = $1 ORDER BY created_at, id`, [req.params.id]);
+    `SELECT l.id, l.constraint_id, l.action, l.changed_by, u.name AS changed_by_name, l.changes, l.note, l.created_at
+     FROM constraint_change_log l LEFT JOIN users u ON u.id = l.changed_by
+     WHERE l.constraint_id = $1 ORDER BY l.created_at, l.id`, [req.params.id]);
   res.json(rows);
 }));
 
@@ -193,11 +194,11 @@ router.get('/:id/log', requireRole('committee', 'head'), wrap(async (req, res) =
 router.get('/:id/impacts', requireRole('committee', 'head'), wrap(async (req, res) => {
   await getConstraint(db, req.params.id);
   const { rows } = await db.query(
-    `SELECT ci.*, i.group_id, i.status,
+    `SELECT ci.*, i.group_id, g.code AS group_code, i.status,
             (SELECT max(n.created_at) FROM constraint_notifications n
                JOIN constraint_change_log cl ON cl.id = n.change_id
               WHERE cl.constraint_id = ci.constraint_id AND n.itinerary_id = ci.itinerary_id) AS notified_at
-       FROM constraint_impacts ci JOIN itineraries i ON i.id = ci.itinerary_id
+       FROM constraint_impacts ci JOIN itineraries i ON i.id = ci.itinerary_id JOIN groups g ON g.id = i.group_id
       WHERE ci.constraint_id = $1 AND i.status IN ('Pending review', 'Approved')
         AND ($2::boolean OR EXISTS (SELECT 1 FROM group_assignments a WHERE a.group_id = i.group_id AND a.user_id = $3))
       ORDER BY i.id`,

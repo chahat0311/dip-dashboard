@@ -19,7 +19,7 @@ async function getTracking(signal) {
 
 const POLL_MS = 20_000;
 const INDIA = [[6, 67], [37.5, 98]];
-const fmt = (iso) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+const fmt = (iso) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const where = (r) => r.place_label || (r.last_checkin ? `${r.last_checkin.latitude.toFixed(4)}, ${r.last_checkin.longitude.toFixed(4)}` : '');
 const pointOf = (r) => [r.last_checkin.latitude, r.last_checkin.longitude];
 
@@ -119,7 +119,7 @@ export default function TrackingMap() {
         <div>
           <h2>Group tracking</h2>
           <p className="dip-hint">
-            Refreshes every 20 seconds{updatedAt && `, last updated ${updatedAt.toLocaleTimeString('en-IN')}`}.
+            Refreshes every 20 seconds{updatedAt && `, last updated ${updatedAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}`}.
             {delayed > 0 && ` ${delayed} group${delayed > 1 ? 's' : ''} delayed by more than 30 minutes.`}
             {' '}Click a group to see where it is; pinch to zoom.
           </p>

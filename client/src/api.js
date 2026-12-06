@@ -18,6 +18,7 @@ export function createApi(fetchImpl = (...args) => fetch(...args), base = `${api
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event('dip:session-expired'));
     if (res.status === 204) return null;
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new ApiError(res.status, data);

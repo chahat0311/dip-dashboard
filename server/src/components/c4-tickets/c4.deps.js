@@ -1,4 +1,5 @@
 // C4's outward dependencies, kept in one file so they are easy to swap for the real services.
+import { notifyGroupReps } from '../c7-notifications/notification.service.js';
 
 // C6 (Constraints and Travel Rules): GET /settings/travel-rules -> min_transit_minutes.
 // Replace with a call to your C6 SettingsService if you have one.
@@ -13,9 +14,11 @@ export async function getMinTransitMinutes(db) {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_MIN_TRANSIT_MINUTES;
 }
 
-// C7 (Notifications and Email): "ticket flagged" notice. No-op until C7's service is wired in.
-// A3 5.2 / A2 REP-14: in-app notice for the Rep and committee; email to the Rep only.
-// eslint-disable-next-line no-unused-vars
+// C7 (Notifications): a flagged ticket sends the group's rep an in-app notice (the bell), in the same transaction.
 export async function notifyTicketFlagged(db, ticket, redChecks) {
-  // await notificationService.ticketFlagged({ db, ticketId: ticket.id, groupId: ticket.group_id, checks: redChecks });
+  const what = redChecks.map((c) => (c.rule_code === 'MANUAL_FLAG' ? `committee note: ${c.found}` : c.field)).join(', ');
+  await notifyGroupReps(db, ticket.group_id, {
+    kind: 'ticket_flagged', subjectType: 'ticket', subjectId: ticket.id,
+    body: `A ticket needs a change (${what}). Open Tickets to see what does not match.`,
+  });
 }

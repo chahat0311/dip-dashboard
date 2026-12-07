@@ -1,4 +1,5 @@
 // C4's outward dependencies, kept in one file so they are easy to swap for the real services.
+import { notifyGroupReps } from '../c7-notifications/notification.service.js';
 
 // C6 (Constraints and Travel Rules): GET /settings/travel-rules -> min_transit_minutes.
 // Replace with a call to your C6 SettingsService if you have one.
@@ -13,17 +14,12 @@ export async function getMinTransitMinutes(db) {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_MIN_TRANSIT_MINUTES;
 }
 
-// C7: tell the group's rep in the notification bell when a ticket is rejected, needs a look, or is approved.
-async function notifyRep(db, ticket, kind, body) {
-  await db.query(
-    `INSERT INTO notifications (user_id, kind, subject_type, subject_id, body)
-     SELECT u.id, $2, 'ticket', $1, $3
-       FROM itineraries i
-       JOIN roster_entries re ON re.group_id = i.group_id AND re.active
-       JOIN roles r ON r.id = re.role_id AND r.code = 'rep'
-       JOIN users u ON u.email = re.email
-      WHERE i.id = $4`,
-    [ticket.id, kind, body, ticket.itinerary_id]);
+// C7 (Notifications): tell the group's rep in the bell, in the same transaction, when a ticket is rejected,
+// needs a look, or is approved. Uses C7's shared notifyGroupReps; the message names the leg.
+async function groupOf(db, ticket) {
+  if (ticket.group_id) return ticket.group_id;
+  const { rows: [it] } = await db.query('SELECT group_id FROM itineraries WHERE id = $1', [ticket.itinerary_id]);
+  return it?.group_id;
 }
 
 const legName = async (db, ticket) => {
@@ -31,6 +27,11 @@ const legName = async (db, ticket) => {
   const { rows: [l] } = await db.query('SELECT seq FROM itinerary_legs WHERE id = $1', [ticket.leg_id]);
   return l ? `your leg ${l.seq} ticket` : 'your ticket';
 };
+
+async function notifyRep(db, ticket, kind, body) {
+  const groupId = await groupOf(db, ticket);
+  if (groupId != null) await notifyGroupReps(db, groupId, { kind, subjectType: 'ticket', subjectId: ticket.id, body });
+}
 
 export async function notifyTicketFlagged(db, ticket, redChecks) {
   const manual = redChecks.find((c) => c.rule_code === 'MANUAL_FLAG');

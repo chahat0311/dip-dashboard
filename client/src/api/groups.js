@@ -8,9 +8,12 @@ export const decideEditRequest = (requestId, decision) => api.post(`/edit-reques
 export const decideItinerary = (itineraryId, decision, body) => api.post(`/itineraries/${itineraryId}/decision`, { decision, body });
 
 // Places (travel restrictions, S6.1 API)
-export const listRestrictions = () => api.get('/constraints?active=true');
+export const listRestrictions = (all = false) => api.get(all ? '/constraints' : '/constraints?active=true');
 export const addRestriction = (body) => api.post('/constraints', body);
+export const editRestriction = (id, body) => api.patch(`/constraints/${id}`, body);
 export const liftRestriction = (id) => api.post(`/constraints/${id}/withdraw`, { reason: 'Allowed again from the Places page' });
+export const restrictionLog = (id) => api.get(`/constraints/${id}/log`);
+export const restrictionImpacts = (id) => api.get(`/constraints/${id}/impacts`);
 
 // Itinerary part 3 (day-by-day plan) and "read from PDF"
 export const getDailyPlan = (groupId) => api.get(`/groups/${groupId}/daily-plan`);

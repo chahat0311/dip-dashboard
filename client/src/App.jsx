@@ -20,6 +20,7 @@ import PlacesPage from './pages/PlacesPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import GroupsPage from './pages/groups/GroupsPage.jsx';
 import GroupDetailPage from './pages/groups/GroupDetailPage.jsx';
+import AccessLogPage from './pages/AccessLogPage.jsx';
 
 // T2 walking skeleton (kept at /health).
 function HealthPage() {
@@ -73,7 +74,7 @@ const STAFF_NAV = [HOME, ['/groups', 'Groups'], ['/committee/tickets', 'Tickets'
 const NAV = {
   rep: [HOME, ['/my-group', 'My group'], ['/rep/itinerary', 'Itinerary'], ['/rep/tickets', 'Tickets'], ['/places', 'Places'], ['/past-projects', 'Past projects']],
   committee: STAFF_NAV,
-  head: [...STAFF_NAV, ['/manifest', 'Travel manifest']],
+  head: [...STAFF_NAV, ['/manifest', 'Travel manifest'], ['/access-log', 'Access log']],
 };
 const STAFF = ['committee', 'head'];
 
@@ -124,6 +125,13 @@ export default function App() {
 
   const onExpired = useCallback(() => { setExpired(true); setUser(null); }, []);
 
+  // Any API call that answers 401 while signed in means the session ran out: back to the sign-in page.
+  useEffect(() => {
+    const onAnyExpired = () => setUser((u) => { if (u) setExpired(true); return u ? null : u; });
+    window.addEventListener('dip:session-expired', onAnyExpired);
+    return () => window.removeEventListener('dip:session-expired', onAnyExpired);
+  }, []);
+
   async function signOut() {
     await api.logout().catch(() => {});
     setExpired(false);
@@ -156,6 +164,7 @@ export default function App() {
           </>
         )}
         {user.role === 'head' && <Route path="/manifest" element={<ManifestPage />} />}
+        {user.role === 'head' && <Route path="/access-log" element={<AccessLogPage />} />}
         <Route path="/past-projects" element={<PastProjectsPage />} />
         <Route path="/places" element={<PlacesPage user={user} />} />
         <Route path="/home" element={<HomePage user={user} />} />

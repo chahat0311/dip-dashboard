@@ -124,14 +124,31 @@ const cleanStation = (s) => {
   return out && out.length >= 3 ? out.slice(0, 80) : null;
 };
 
+// IRCTC e-tickets (ERS) put the labels on one line ("Booked from  [Boarding At]  To") and the stations on the next,
+// e.g. "MADGAON (MAO)  MADGAON (MAO)  VASAI ROAD (BSR)". The first station is where the journey starts, the
+// last is where it ends (a middle one is the boarding point).
+const STATION_WITH_CODE = /([A-Z][A-Z0-9 .'&-]*?[A-Z0-9.])\s*\(([A-Z0-9]{2,6})\)/g;
+export function findErsStations(text) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/booked\s+from/i.test(lines[i])) continue;
+    for (const line of lines.slice(i, i + 3)) {
+      const found = [...line.matchAll(STATION_WITH_CODE)].map((m) => `${m[1].trim()} (${m[2]})`);
+      if (found.length >= 2) return { from: found[0], to: found.at(-1) };
+    }
+  }
+  return null;
+}
+
 export function parseTicketText(text) {
   const flat = text.replace(/\s+/g, ' ');
+  const ers = findErsStations(text);
   const fields = {
     train_no: findTrainNo(flat),
     date: findDate(flat),
     time: findTime(flat),
-    from_station: cleanStation(flat.match(FROM_RE)?.[1]),
-    to_station: cleanStation(flat.match(TO_RE)?.[1]),
+    from_station: ers?.from ?? cleanStation(flat.match(FROM_RE)?.[1]),
+    to_station: ers?.to ?? cleanStation(flat.match(TO_RE)?.[1]),
   };
   return { fields, missing: REQUIRED.filter((k) => !fields[k]) };
 }

@@ -108,7 +108,9 @@ export default function GroupDetailPage({ user, groupId }) {
               <button type="button" onClick={() => setAskChanges(true)}>Request changes</button>
               <button type="button" className="primary" onClick={() => act(decideItinerary(g.itinerary_id, 'approve'), 'Itinerary approved.')}>Approve</button>
             </div>
-          ) : <p className="warn">The automatic check failed. The rep has to fix it before it can be approved.</p>)}
+          ) : g.itinerary_check === 'Running'
+            ? <p className="hint">The automatic check is still running. Refresh in a moment.</p>
+            : <p className="warn">The automatic check failed. The rep has to fix it before it can be approved.</p>)}
         </div>
         {legs.length === 0 ? <p className="hint">No itinerary submitted yet.</p> : (
           <table className="dip-table">

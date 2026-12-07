@@ -7,7 +7,7 @@ import { enqueue, QUEUES } from '../../jobs/boss.js';
 import { canAccessGroup, visibleGroupIds } from '../../services/scope.js';
 import { deleteObject, getObject, newKey, putObject, signedUrl } from '../../services/storage.js';
 import * as c2 from './c2.adapter.js';
-import { getMinTransitMinutes, notifyTicketFlagged } from './c4.deps.js';
+import { getMinTransitMinutes, notifyTicketFlagged, notifyTicketVerified } from './c4.deps.js';
 import { parseTicketPdf } from './ticket.parser.js';
 import * as repo from './ticket.repository.js';
 import { evaluateTicket, neighbourLegIds } from './ticket.validation.js';
@@ -286,6 +286,7 @@ export async function verifyTicket({ user, ticketId, note }) {
     }
     await repo.deleteManualFlags(client, ticket.id);
     await repo.markReviewed(client, ticket.id, { status: 'verified', by: user.id, note: text || null });
+    await notifyTicketVerified(client, ticket);
     return toTicketDto(await repo.getTicket(client, ticket.id));
   });
 }

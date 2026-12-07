@@ -5,9 +5,9 @@ const PARSE = {
   parsed: ['Parsed', 'ok'],
 };
 const REVIEW = {
-  flagged: ['Flagged', 'red'],
-  verified: ['Verified', 'ok'],
-  unreviewed: ['Awaiting review', 'neutral'],
+  flagged: ['Needs change', 'red'],
+  verified: ['Approved', 'ok'],
+  unreviewed: ['Awaiting approval', 'neutral'],
 };
 
 export function ParseBadge({ status = 'none' }) {

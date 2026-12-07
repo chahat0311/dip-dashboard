@@ -2,7 +2,10 @@
 const KIND_LABELS = {
   itinerary_approved: 'Itinerary approved',
   itinerary_changes_requested: 'Changes requested',
-  ticket_flagged: 'Ticket flagged',
+  ticket_flagged: 'Ticket needs change',
+  ticket_verified: 'Ticket approved',
+  constraint_changed: 'Travel restriction',
+  trip_mode: 'Trip mode',
 };
 
 export function kindLabel(kind) {

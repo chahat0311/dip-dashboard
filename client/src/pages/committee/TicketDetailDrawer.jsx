@@ -4,7 +4,8 @@ import { flagTicket, getChecks, ticketFileUrl, verifyTicket } from '../../api/ti
 import { ParseBadge, ReviewBadge } from '../../components/tickets/StatusBadge.jsx';
 import { FIELD_LABELS, formatCheckValue, formatDateTimeIST, normalizeLeg } from '../../lib/format.js';
 
-/** Side-by-side: the ticket PDF on the left, the approved itinerary comparison and Verify / Flag on the right. */
+/** Side-by-side: the ticket PDF on the left, the approved itinerary comparison and Approve / Reject on the right.
+ *  Rejecting needs a comment, which the rep sees on their Tickets page (and in the bell) with a button to upload a corrected ticket. */
 export default function TicketDetailDrawer({ item, onClose, onChanged }) {
   const { ticket, group } = item;
   const [checks, setChecks] = useState([]);
@@ -131,33 +132,33 @@ export default function TicketDetailDrawer({ item, onClose, onChanged }) {
         <footer className="tk-drawer__foot">
           {mode === 'verify' && (
             <label className="tk-field">
-              <span>Note (optional)</span>
+              <span>Note for the rep (optional)</span>
               <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
           {mode === 'flag' && (
             <label className="tk-field">
-              <span>Reason for flagging (required)</span>
-              <textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <span>Comment for the rep: what is wrong and what to upload instead (required)</span>
+              <textarea rows={3} maxLength={500} value={reason} placeholder="e.g. This ticket is waitlisted. Please upload the confirmed one." onChange={(e) => setReason(e.target.value)} />
             </label>
           )}
           {actionError && <p className="tk-error" role="alert">{actionError}</p>}
           <div className="tk-actions">
             {mode === null && (
               <>
-                <button type="button" className="tk-btn tk-btn--primary" disabled={!canReview || ticket.review_status === 'verified'} onClick={() => setMode('verify')}>Verify</button>
-                <button type="button" className="tk-btn tk-btn--danger" onClick={() => setMode('flag')}>Flag</button>
+                <button type="button" className="tk-btn tk-btn--primary" disabled={!canReview || ticket.review_status === 'verified'} onClick={() => setMode('verify')}>Approve ticket</button>
+                <button type="button" className="tk-btn tk-btn--danger" onClick={() => setMode('flag')}>Reject ticket</button>
               </>
             )}
             {mode === 'verify' && (
               <>
-                <button type="button" className="tk-btn tk-btn--primary" disabled={busy} onClick={() => act(() => verifyTicket(ticket.id, note.trim()))}>{busy ? 'Saving…' : 'Confirm verify'}</button>
+                <button type="button" className="tk-btn tk-btn--primary" disabled={busy} onClick={() => act(() => verifyTicket(ticket.id, note.trim()))}>{busy ? 'Saving…' : 'Confirm approval'}</button>
                 <button type="button" className="tk-btn" disabled={busy} onClick={() => setMode(null)}>Cancel</button>
               </>
             )}
             {mode === 'flag' && (
               <>
-                <button type="button" className="tk-btn tk-btn--danger" disabled={busy || reason.trim().length < 3} onClick={() => act(() => flagTicket(ticket.id, reason.trim()))}>{busy ? 'Saving…' : 'Confirm flag'}</button>
+                <button type="button" className="tk-btn tk-btn--danger" disabled={busy || reason.trim().length < 3} onClick={() => act(() => flagTicket(ticket.id, reason.trim()))}>{busy ? 'Sending…' : 'Reject and send comment'}</button>
                 <button type="button" className="tk-btn" disabled={busy} onClick={() => setMode(null)}>Cancel</button>
               </>
             )}

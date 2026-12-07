@@ -13,6 +13,8 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
   const ticket = entry?.ticket;
   const checks = entry?.checks ?? [];
   const reds = redChecks(checks);
+  const rejected = reds.find((c) => c.rule_code === 'MANUAL_FLAG'); // the committee's comment when it rejected the ticket
+  const autoReds = reds.filter((c) => c.rule_code !== 'MANUAL_FLAG');
   const redFields = new Set(reds.map((c) => c.field));
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -71,7 +73,20 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
 
       {ticket?.parse_status === 'parsed' && (
         <>
-          {ticket.review_status === 'unreviewed' && reds.length === 0 && <Submitted text="Ticket submitted. Waiting for the committee to approve it." />}
+          {ticket.review_status === 'verified' && <Submitted text="Approved by the committee." />}
+          {ticket.review_status === 'verified' && ticket.review_note && <p className="tk-muted">Committee note: {ticket.review_note}</p>}
+          {rejected && (
+            <div className="tk-rejected" role="alert">
+              <strong>Rejected by the committee</strong>
+              <p>{rejected.found}</p>
+              <p className="tk-muted">Upload a corrected ticket below.</p>
+            </div>
+          )}
+          {ticket.review_status !== 'verified' && !rejected && (
+            <Submitted text={autoReds.length
+              ? 'Ticket submitted. Some details do not match your itinerary (marked in red); the committee will review it.'
+              : 'Ticket submitted. Waiting for the committee to approve it.'} />
+          )}
           <dl className="tk-values">
             {SHOWN.map(([key, label]) => (
               <div key={key} className={redFields.has(key) ? 'is-red' : ''}>
@@ -80,23 +95,20 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
               </div>
             ))}
           </dl>
-          {reds.length > 0 && (
+          {autoReds.length > 0 && (
             <ul className="tk-issues" aria-label="Problems found">
-              {reds.map((c) => (
+              {autoReds.map((c) => (
                 <li key={c.id} className="is-red">
                   <strong>{FIELD_LABELS[c.field] ?? c.field}</strong>
-                  {c.rule_code === 'MANUAL_FLAG'
-                    ? <span>: flagged by the committee. {c.found}</span>
-                    : <span>: expected {formatCheckValue(c.field, c.expected)}, found {formatCheckValue(c.field, c.found)}</span>}
+                  {c.rule_code === 'LEG_MATCH'
+                    ? <span>: {c.found}. Upload it under that leg instead.</span>
+                    : <span>: your itinerary says {formatCheckValue(c.field, c.expected)}, the ticket says {formatCheckValue(c.field, c.found)}</span>}
                 </li>
               ))}
             </ul>
           )}
-          {reds.length > 0 && ticket.review_status !== 'verified' && (
-            <PdfDropzone compact label="Replace ticket" busy={uploading} onFile={(f) => onUpload(leg, f)} />
-          )}
-          {ticket.review_status === 'verified' && ticket.review_note && (
-            <p className="tk-muted">Committee note: {ticket.review_note}</p>
+          {ticket.review_status !== 'verified' && (
+            <PdfDropzone compact label={rejected ? 'Upload corrected ticket' : 'Replace ticket'} busy={uploading} onFile={(f) => onUpload(leg, f)} />
           )}
         </>
       )}

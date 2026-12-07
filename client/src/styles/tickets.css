@@ -90,3 +90,5 @@
   .tk-drawer__body { grid-template-columns: 1fr; grid-template-rows: 40% 60%; }
   .tk-drawer__pdf { border-right: 0; border-bottom: 1px solid var(--tk-border); }
 }
+.tk-rejected { display: grid; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--attn-soft); color: var(--attn); }
+.tk-rejected p { margin: 0; color: var(--ink); }

@@ -14,7 +14,7 @@ import ReasonDialog from './components/ui/ReasonDialog.jsx';
 import Submitted from './components/ui/Submitted.jsx';
 import {
   MODES, OTHER, STATES, citiesFor, RULE_LABELS, emptyLeg, emptyStay, failedCheckMap, fieldErrorMap, formatWhen, fromSaved,
-  staysFromSaved, staysToPayload, toPayload,
+  placeForStation, stateForCity, staysFromSaved, staysToPayload, toPayload,
 } from './itineraryHelpers.js';
 
 const STATUS_TONE = {
@@ -168,6 +168,20 @@ function AutoCheckPanel({ checks, status }) {
 
 const TABS = [['travel', 'Travel'], ['stay', 'Stay'], ['daily', 'Daily plan']];
 const filled = (fields) => Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
+// A leg or stay nobody has started yet (a new leg copies its "from" from the leg before, so that does not count).
+const isBlankLeg = (l) => !l.to_state && !l.to_city && !l.to_station && !l.train_no && !l.depart_at && !l.arrive_at;
+const isBlankStay = (s) => !s.name && !s.city && !s.check_in && !s.check_out;
+
+// A leg read from a ticket PDF: stations, train and times from the PDF, and state and city worked out from
+// the station names when they are cities we know (e.g. "PUNE JN" -> Pune, Maharashtra).
+function legFromPdf(fields, previous) {
+  const leg = { ...emptyLeg(previous), ...filled(fields) };
+  const from = placeForStation(fields.from_station);
+  const to = placeForStation(fields.to_station);
+  if (from) Object.assign(leg, { from_state: from.state, from_city: from.city });
+  if (to) Object.assign(leg, { to_state: to.state, to_city: to.city });
+  return leg;
+}
 
 // Locked once the automatic check has passed (and while approved). A failed check can be fixed straight away.
 const isLocked = (it) => Boolean(it) && (it.status === 'Approved' || (it.status === 'Pending review' && it.auto_check_status === 'Passed'));
@@ -244,8 +258,21 @@ export default function ItineraryPage({ user, onExpired }) {
 
   const updateLeg = (i, patch) => setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const updateStay = (i, patch) => setStays((ss) => ss.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const addLeg = (fields = {}) => setLegs((ls) => [...ls, { ...emptyLeg(ls.at(-1)), ...filled(fields) }]);
-  const addStay = (fields = {}) => setStays((ss) => [...ss, { ...emptyStay(legs.at(-1)), ...filled(fields) }]);
+  const addLeg = () => setLegs((ls) => [...ls, emptyLeg(ls.at(-1))]);
+  const addStay = () => setStays((ss) => [...ss, emptyStay(legs.at(-1))]);
+  // From a PDF: fill the last leg/stay if nobody has started it yet (never a locked one), otherwise add one.
+  const legFromTicket = (fields) => setLegs((ls) => {
+    const reuse = ls.length > savedLegs && isBlankLeg(ls.at(-1));
+    const base = reuse ? ls.slice(0, -1) : ls;
+    return [...base, legFromPdf(fields, base.at(-1))];
+  });
+  const stayFromBooking = (fields) => setStays((ss) => {
+    const reuse = ss.length > savedStays && isBlankStay(ss.at(-1));
+    const base = reuse ? ss.slice(0, -1) : ss;
+    const stay = { ...emptyStay(legs.at(-1)), ...filled(fields) };
+    if (fields.city) stay.state = stateForCity(fields.city) || stay.state;
+    return [...base, stay];
+  });
 
   async function submit(e) {
     e.preventDefault();
@@ -339,10 +366,10 @@ export default function ItineraryPage({ user, onExpired }) {
                 );
               })}
               <div className="actions-left">
-                <button type="button" onClick={() => addLeg()}>{locked ? '+ Add another leg' : '+ Add leg'}</button>
+                <button type="button" onClick={addLeg}>{locked ? '+ Add another leg' : '+ Add leg'}</button>
                 <PdfReadButton kind="travel" label="Fill a leg from a ticket PDF" onRead={(f) => {
-                  addLeg(f);
-                  setMessage({ text: `Added leg ${legs.length + 1} from the PDF. Check it, fill in anything missing, then submit.`, tone: 'success' });
+                  legFromTicket(f);
+                  setMessage({ text: 'Filled a leg from the ticket. Check it, fill in anything missing, then submit.', tone: 'success' });
                 }} />
               </div>
             </>
@@ -362,10 +389,10 @@ export default function ItineraryPage({ user, onExpired }) {
                 );
               })}
               <div className="actions-left">
-                <button type="button" onClick={() => addStay()}>{locked ? '+ Add another stay' : '+ Add stay'}</button>
+                <button type="button" onClick={addStay}>{locked ? '+ Add another stay' : '+ Add stay'}</button>
                 <PdfReadButton kind="stay" label="Fill a stay from a booking PDF" onRead={(f) => {
-                  addStay(f);
-                  setMessage({ text: `Added stay ${stays.length + 1} from the PDF. Check it, choose the state, then submit.`, tone: 'success' });
+                  stayFromBooking(f);
+                  setMessage({ text: 'Filled a stay from the booking. Check it, fill in anything missing, then submit.', tone: 'success' });
                 }} />
               </div>
             </>

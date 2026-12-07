@@ -49,3 +49,16 @@ test('parser reads an IRCTC-style text block', () => {
 test('parser reports missing fields instead of guessing', () => {
   assert.ok(parseTicketText('Some unrelated PDF text').missing.length === 5);
 });
+
+test('a ticket uploaded under the wrong leg says which leg it belongs to', () => {
+  const legs = [
+    { id: 1, train_no: '12779', from_station: 'Pune Jn', to_station: 'Madgaon Jn', depart_at: '2025-02-20T01:40:00Z', arrive_at: '2025-02-20T13:15:00Z' },
+    { id: 2, train_no: '22653', from_station: 'Madgaon Jn', to_station: 'Vasai Road', depart_at: '2025-03-01T08:00:00Z', arrive_at: '2025-03-01T19:20:00Z' },
+  ];
+  const fields = { train_no: '22653', date: '2025-03-01', time: '13:30', from_station: 'MADGAON (MAO)', to_station: 'VASAI ROAD (BSR)' };
+  const wrong = evaluateTicket({ fields, legId: 1, legs, minTransitMinutes: 30 });
+  assert.equal(wrong.checks[0].rule_code, 'LEG_MATCH');
+  assert.match(wrong.checks[0].found, /Leg 2: Madgaon Jn to Vasai Road/);
+  const right = evaluateTicket({ fields, legId: 2, legs, minTransitMinutes: 30 });
+  assert.ok(!right.checks.some((c) => c.rule_code === 'LEG_MATCH'));
+});

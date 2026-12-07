@@ -1,35 +1,37 @@
-import { useState } from 'react';
 import { FIELD_LABELS } from '../../lib/format.js';
 
 const FIELDS = [
-  ['train_no', 'text'],
-  ['date', 'date'],
-  ['time', 'time'],
-  ['from_station', 'text'],
-  ['to_station', 'text'],
+  ['train_no', 'text', 'e.g. 22653'],
+  ['date', 'date', ''],
+  ['time', 'time', ''],
+  ['from_station', 'text', 'e.g. MADGAON (MAO)'],
+  ['to_station', 'text', 'e.g. VASAI ROAD (BSR)'],
 ];
 
-/** Inline form pre-filled with whatever the parser could read. `missing` fields get a prompt. */
+/**
+ * Inline form pre-filled with whatever the parser could read; `missing` fields are marked.
+ * The boxes keep their own text (defaultValue) and are read when the rep confirms: Chrome's date and time
+ * boxes lose what was typed if React rewrites them on every keystroke.
+ */
 export default function ConfirmFieldsForm({ initial = {}, missing = [], saving, errors = {}, formError, onSubmit }) {
-  const [values, setValues] = useState(() => Object.fromEntries(FIELDS.map(([k]) => [k, initial[k] ?? ''])));
-  const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
+  function submit(e) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    onSubmit(Object.fromEntries(FIELDS.map(([k]) => [k, String(data.get(k) ?? '').trim()])));
+  }
 
   return (
-    <form
-      className="tk-form"
-      onSubmit={(e) => { e.preventDefault(); onSubmit(values); }}
-      noValidate
-    >
+    <form className="tk-form" onSubmit={submit} noValidate>
       <p className="tk-form__intro">
         {missing.length > 0
-          ? 'We could not read every detail from this PDF. Check the details below against your ticket, fill in anything missing, then confirm.'
+          ? `We could not read ${missing.map((k) => FIELD_LABELS[k]?.toLowerCase() ?? k).join(', ')} from this PDF. Fill in what is missing, check the rest against your ticket, then confirm.`
           : 'Check these details against your ticket, then confirm.'}
       </p>
       <div className="tk-form__grid">
-        {FIELDS.map(([key, type]) => (
+        {FIELDS.map(([key, type, placeholder]) => (
           <label key={key} className={`tk-field${missing.includes(key) ? ' is-missing' : ''}${errors[key] ? ' is-red' : ''}`}>
-            <span>{FIELD_LABELS[key]}</span>
-            <input type={type} value={values[key]} onChange={set(key)} aria-invalid={Boolean(errors[key])} />
+            <span>{FIELD_LABELS[key]}{missing.includes(key) && ' (missing)'}</span>
+            <input name={key} type={type} defaultValue={initial[key] ?? ''} placeholder={placeholder} aria-invalid={Boolean(errors[key])} />
             {errors[key] && <small className="tk-error">{errors[key]}</small>}
           </label>
         ))}

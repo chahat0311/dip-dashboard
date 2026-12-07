@@ -108,6 +108,16 @@ export function evaluateTicket({ fields, legId, legs, minTransitMinutes, sibling
   checks.push(row('TO_STATION_MATCH', 'to_station', place(leg, 'to'), fields.to_station, stationsMatch(place(leg, 'to'), fields.to_station)));
 
   const idx = legs.findIndex((l) => l.id === leg.id);
+  // Uploaded under the wrong leg? If the ticket fits another leg (same train and stations), say so plainly.
+  if (checks.some((c) => c.flag_level === 'red')) {
+    const fits = (l) => l.id !== leg.id && (!l.train_no || String(l.train_no).trim() === String(fields.train_no ?? '').trim())
+      && stationsMatch(place(l, 'from'), fields.from_station) && stationsMatch(place(l, 'to'), fields.to_station);
+    const other = legs.findIndex(fits);
+    if (other >= 0) {
+      const describe = (l, n) => `Leg ${n}: ${place(l, 'from')} to ${place(l, 'to')}`;
+      checks.unshift(row('LEG_MATCH', 'leg', describe(leg, idx + 1), `This looks like the ticket for ${describe(legs[other], other + 1)}`, false));
+    }
+  }
   const prev = legs[idx - 1];
   const next = legs[idx + 1];
   if (prev) {

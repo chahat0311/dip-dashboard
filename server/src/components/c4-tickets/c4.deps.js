@@ -14,11 +14,33 @@ export async function getMinTransitMinutes(db) {
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_MIN_TRANSIT_MINUTES;
 }
 
-// C7 (Notifications): a flagged ticket sends the group's rep an in-app notice (the bell), in the same transaction.
+// C7 (Notifications): tell the group's rep in the bell, in the same transaction, when a ticket is rejected,
+// needs a look, or is approved. Uses C7's shared notifyGroupReps; the message names the leg.
+async function groupOf(db, ticket) {
+  if (ticket.group_id) return ticket.group_id;
+  const { rows: [it] } = await db.query('SELECT group_id FROM itineraries WHERE id = $1', [ticket.itinerary_id]);
+  return it?.group_id;
+}
+
+const legName = async (db, ticket) => {
+  if (!ticket.leg_id) return 'your ticket';
+  const { rows: [l] } = await db.query('SELECT seq FROM itinerary_legs WHERE id = $1', [ticket.leg_id]);
+  return l ? `your leg ${l.seq} ticket` : 'your ticket';
+};
+
+async function notifyRep(db, ticket, kind, body) {
+  const groupId = await groupOf(db, ticket);
+  if (groupId != null) await notifyGroupReps(db, groupId, { kind, subjectType: 'ticket', subjectId: ticket.id, body });
+}
+
 export async function notifyTicketFlagged(db, ticket, redChecks) {
-  const what = redChecks.map((c) => (c.rule_code === 'MANUAL_FLAG' ? `committee note: ${c.found}` : c.field)).join(', ');
-  await notifyGroupReps(db, ticket.group_id, {
-    kind: 'ticket_flagged', subjectType: 'ticket', subjectId: ticket.id,
-    body: `A ticket needs a change (${what}). Open Tickets to see what does not match.`,
-  });
+  const manual = redChecks.find((c) => c.rule_code === 'MANUAL_FLAG');
+  const what = await legName(db, ticket);
+  await notifyRep(db, ticket, 'ticket_flagged', manual
+    ? `The committee rejected ${what}: ${manual.found} Upload a corrected ticket on the Tickets page.`
+    : `Some details on ${what} do not match your itinerary. Check the Tickets page.`);
+}
+
+export async function notifyTicketVerified(db, ticket) {
+  await notifyRep(db, ticket, 'ticket_verified', `The committee approved ${await legName(db, ticket)}.`);
 }

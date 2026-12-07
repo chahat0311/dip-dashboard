@@ -44,6 +44,31 @@ export function citiesFor(state) {
   return PLACES[state] || [];
 }
 
+// Railway station names that are not simply "<city> Jn": used when a ticket PDF fills a leg.
+const STATION_CITIES = {
+  MADGAON: 'Margao', 'MUMBAI CSMT': 'Mumbai', CSMT: 'Mumbai', 'MUMBAI CENTRAL': 'Mumbai', 'LOKMANYA TILAK': 'Mumbai',
+  DADAR: 'Mumbai', BANDRA: 'Mumbai', HOWRAH: 'Kolkata', SEALDAH: 'Kolkata', SECUNDERABAD: 'Hyderabad', KACHEGUDA: 'Hyderabad',
+  ERNAKULAM: 'Kochi', TRIVANDRUM: 'Thiruvananthapuram', 'H NIZAMUDDIN': 'New Delhi', 'HAZRAT NIZAMUDDIN': 'New Delhi',
+  'DELHI SARAI ROHILLA': 'New Delhi', 'OLD DELHI': 'New Delhi', DELHI: 'New Delhi', 'KSR BENGALURU': 'Bengaluru',
+  BANGALORE: 'Bengaluru', 'MGR CHENNAI': 'Chennai', MYSORE: 'Mysuru', MANGALORE: 'Mangaluru', VARANASI: 'Varanasi',
+};
+
+/** The state that a city in our list belongs to, or ''. */
+export function stateForCity(city) {
+  const c = String(city ?? '').trim().toLowerCase();
+  return Object.keys(PLACES).find((state) => PLACES[state].some((x) => x.toLowerCase() === c)) || '';
+}
+
+/** "PUNE JN (PUNE)" -> { state: 'Maharashtra', city: 'Pune' }; null when the station is not a city we know. */
+export function placeForStation(station) {
+  const name = String(station ?? '').toUpperCase().replace(/\([^)]*\)/g, ' ').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  const alias = Object.keys(STATION_CITIES).sort((a, b) => b.length - a.length).find((k) => name === k || name.startsWith(`${k} `));
+  const cities = Object.values(PLACES).flat().sort((a, b) => b.length - a.length);
+  const city = alias ? STATION_CITIES[alias] : cities.find((c) => name === c.toUpperCase() || name.startsWith(`${c.toUpperCase()} `));
+  return city ? { state: stateForCity(city), city } : null;
+}
+
 // ---------- Itinerary form ----------
 
 const IST_OFFSET_MS = 330 * 60 * 1000;

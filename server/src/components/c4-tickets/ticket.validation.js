@@ -135,3 +135,14 @@ export function neighbourLegIds(legs, legId) {
   const idx = legs.findIndex((l) => l.id === legId);
   return [legs[idx - 1]?.id, legs[idx + 1]?.id].filter(Boolean);
 }
+
+/**
+ * Review status after the automatic checks run again. Red checks flag the ticket and clearing them un-flags it,
+ * but a ticket the committee has approved stays approved: checks re-run when a neighbouring leg's ticket is
+ * uploaded, and that must not silently undo the committee's decision (the new ticket carries its own flags).
+ */
+export function nextReviewStatus(current, anyRed) {
+  if (current === 'verified') return 'verified';
+  if (anyRed) return 'flagged';
+  return current === 'flagged' ? 'unreviewed' : current;
+}

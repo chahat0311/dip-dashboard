@@ -10,7 +10,7 @@ import * as c2 from './c2.adapter.js';
 import { getMinTransitMinutes, notifyTicketFlagged, notifyTicketVerified } from './c4.deps.js';
 import { parseTicketPdf } from './ticket.parser.js';
 import * as repo from './ticket.repository.js';
-import { evaluateTicket, neighbourLegIds } from './ticket.validation.js';
+import { evaluateTicket, neighbourLegIds, nextReviewStatus } from './ticket.validation.js';
 
 export const MAX_TICKET_BYTES = 10 * 1024 * 1024; // A3 5.1: PDF, up to 10 MB
 const INLINE_TIMEOUT_MS = 25_000; // inline fallback must still return inside the 30 s budget
@@ -192,15 +192,15 @@ async function runChecks(client, ticketId, { cascade = true } = {}) {
 
   const redChecks = result.checks.filter((c) => c.flag_level === 'red');
   const anyRed = redChecks.length > 0 || (await repo.hasManualFlag(client, ticket.id));
-  let next = ticket.review_status;
-  if (anyRed) next = 'flagged';
-  else if (next === 'flagged') next = 'unreviewed';
+  const next = nextReviewStatus(ticket.review_status, anyRed);
   if (next !== ticket.review_status) {
     await repo.setReviewStatus(client, ticket.id, next);
     if (next === 'flagged') await notifyTicketFlagged(client, ticket, redChecks);
   }
 
-  if (cascade && result.leg) {
+  // A ticket uploaded under the wrong leg is not used to re-check the legs around it (its times belong elsewhere).
+  const wrongLeg = result.checks.some((c) => c.rule_code === 'LEG_MATCH');
+  if (cascade && result.leg && !wrongLeg) {
     // a changed time on this ticket can change the layover shown on the neighbouring legs' tickets
     const neighbours = neighbourLegIds(legs, result.leg.id);
     for (const s of siblings) {

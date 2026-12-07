@@ -100,9 +100,11 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
               {autoReds.map((c) => (
                 <li key={c.id} className="is-red">
                   <strong>{FIELD_LABELS[c.field] ?? c.field}</strong>
-                  {c.rule_code === 'LEG_MATCH'
-                    ? <span>: {c.found}. Upload it under that leg instead.</span>
-                    : <span>: your itinerary says {formatCheckValue(c.field, c.expected)}, the ticket says {formatCheckValue(c.field, c.found)}</span>}
+                  {c.rule_code === 'LEG_MATCH' && <span>: {c.found}. Upload it under that leg instead.</span>}
+                  {c.field.startsWith('layover') && <span>: needs "{c.expected}", with this ticket it is "{c.found}"</span>}
+                  {c.rule_code !== 'LEG_MATCH' && !c.field.startsWith('layover') && (
+                    <span>: your itinerary says {formatCheckValue(c.field, c.expected)}, the ticket says {formatCheckValue(c.field, c.found)}</span>
+                  )}
                 </li>
               ))}
             </ul>

@@ -1,7 +1,7 @@
 // Run: npm test   (node --test)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateTicket, stationsMatch } from './ticket.validation.js';
+import { evaluateTicket, nextReviewStatus, stationsMatch } from './ticket.validation.js';
 import { parseTicketText } from './ticket.parser.js';
 
 const legs = [
@@ -61,4 +61,11 @@ test('a ticket uploaded under the wrong leg says which leg it belongs to', () =>
   assert.match(wrong.checks[0].found, /Leg 2: Madgaon Jn to Vasai Road/);
   const right = evaluateTicket({ fields, legId: 2, legs, minTransitMinutes: 30 });
   assert.ok(!right.checks.some((c) => c.rule_code === 'LEG_MATCH'));
+});
+
+test('an approved ticket stays approved when its checks re-run; others flag and un-flag', () => {
+  assert.equal(nextReviewStatus('verified', true), 'verified');
+  assert.equal(nextReviewStatus('unreviewed', true), 'flagged');
+  assert.equal(nextReviewStatus('flagged', false), 'unreviewed');
+  assert.equal(nextReviewStatus('unreviewed', false), 'unreviewed');
 });

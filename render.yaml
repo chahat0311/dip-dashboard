@@ -45,6 +45,8 @@ services:
         sync: false
       - key: GOOGLE_REDIRECT_URI
         sync: false   # https://<your-site>.netlify.app/api/v1/auth/google/callback
+      - key: STORAGE_DRIVER
+        value: db   # keep ticket PDFs, exports and geotag photos in Postgres: the free plan's disk is wiped on restart
       - key: STORAGE_SIGNING_SECRET
         generateValue: true   # signs ticket and export download links (S5.1, S2.1)
 

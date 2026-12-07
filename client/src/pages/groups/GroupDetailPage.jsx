@@ -9,6 +9,7 @@ import ReasonDialog from '../../components/ui/ReasonDialog.jsx';
 import Submitted from '../../components/ui/Submitted.jsx';
 import DailyPlan from '../../components/itinerary/DailyPlan.jsx';
 import GeotagGallery from '../../components/geotag/GeotagGallery.jsx';
+import StayBookings from '../../components/tickets/StayBookings.jsx';
 import { dayLabel } from '../../itineraryHelpers.js';
 import { formatDateTimeIST } from '../../lib/format.js';
 import { pendingTickets, ticketLabel, ticketsLink } from './groupLabels.js';
@@ -148,6 +149,12 @@ export default function GroupDetailPage({ user, groupId }) {
                   {st.location_link && <> · <a href={st.location_link} target="_blank" rel="noreferrer">map</a></>}</li>
               ))}
             </ul>
+          )}
+          {!isRep && stays.length > 0 && g.itinerary_status === 'Approved' && (
+            <>
+              <h3>Bookings</h3>
+              <StayBookings itineraryId={g.itinerary_id} mode="review" canDecide={['committee', 'head'].includes(user.role)} />
+            </>
           )}
         </article>
         {!isRep && (

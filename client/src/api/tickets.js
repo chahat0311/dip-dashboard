@@ -10,6 +10,8 @@ export function uploadTicket(itineraryId, file, legId) {
 }
 
 export const confirmFields = (ticketId, fields) => api.patch(`/tickets/${ticketId}/fields`, fields);
+/** Type a leg's ticket details instead of uploading a PDF. */
+export const submitTypedTicket = (itineraryId, legId, fields) => api.post(`/itineraries/${itineraryId}/tickets/typed`, { leg_id: legId, ...fields });
 export const getChecks = (ticketId) => api.get(`/tickets/${ticketId}/checks`);
 export const verifyTicket = (ticketId, note) => api.post(`/tickets/${ticketId}/verify`, { note: note || undefined });
 export const flagTicket = (ticketId, reason) => api.post(`/tickets/${ticketId}/flag`, { reason });

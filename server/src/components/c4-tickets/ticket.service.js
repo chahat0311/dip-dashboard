@@ -30,6 +30,7 @@ export const toTicketDto = (t) => ({
   reviewed_by: t.reviewed_by,
   reviewed_at: t.reviewed_at,
   review_note: t.review_note,
+  has_file: Boolean(t.file_key), // false when the rep typed the details in instead of uploading a PDF
 });
 
 const toCheckDto = (c) => ({
@@ -95,7 +96,7 @@ export async function uploadTicket({ user, itineraryId, legId, file }) {
     }
     throw err;
   }
-  if (previous) deleteObject(previous.file_key).catch(() => {});
+  if (previous?.file_key) deleteObject(previous.file_key).catch(() => {});
 
   await dispatchParse(ticket.id);
   return toTicketDto(await repo.getTicket(pool, ticket.id));
@@ -169,6 +170,35 @@ export async function patchFields({ user, ticketId, body }) {
   });
 }
 
+// ---------- S5.1: Rep types the ticket details instead of uploading a PDF ----------
+// Same fields, same checks and the same committee review as an uploaded ticket; there is just no file.
+export async function submitTypedTicket({ user, itineraryId, legId, body }) {
+  const itinerary = await c2.getItinerary(pool, itineraryId);
+  if (!itinerary || !(await canAccessGroup(user, itinerary.group_id))) throw new HttpError(404, 'NOT_FOUND', 'Itinerary not found');
+  if (itinerary.status !== 'Approved') {
+    throw new HttpError(409, 'ITINERARY_NOT_APPROVED', 'Add tickets after your itinerary is approved.');
+  }
+  const legIdNum = Number(legId);
+  const legs = await c2.getLegs(pool, itineraryId);
+  if (!Number.isInteger(legIdNum) || !legs.some((l) => l.id === legIdNum)) {
+    throw new HttpError(422, 'VALIDATION', 'Choose a leg of this itinerary.', { leg_id: 'Unknown leg' });
+  }
+  const fields = validateFields(body);
+  const previous = await repo.findByLeg(pool, legIdNum);
+  if (previous?.review_status === 'verified') {
+    throw new HttpError(409, 'TICKET_VERIFIED', 'This ticket was already verified by the committee.');
+  }
+  const ticket = await withTransaction(async (client) => {
+    if (previous) await repo.deleteTicket(client, previous.id);
+    const t = await repo.insertTicket(client, { itineraryId, legId: legIdNum, fileKey: null, uploadedBy: user.id });
+    await repo.updateParsed(client, t.id, { parsedJson: { ...fields, missing: [], source: 'typed' }, parseStatus: 'parsed' });
+    await runChecks(client, t.id);
+    return repo.getTicket(client, t.id);
+  });
+  if (previous?.file_key) deleteObject(previous.file_key).catch(() => {});
+  return toTicketDto(ticket);
+}
+
 // ---------- S5.2: cross-check ----------
 async function runChecks(client, ticketId, { cascade = true } = {}) {
   const ticket = await repo.getTicket(client, ticketId);
@@ -230,6 +260,7 @@ export async function getChecks({ user, ticketId }) {
 
 export async function getFileUrl({ user, ticketId }) {
   const ticket = await loadScoped(pool, user, ticketId);
+  if (!ticket.file_key) throw new HttpError(404, 'NO_FILE', 'This ticket was typed in, so there is no PDF.');
   return signedUrl(ticket.file_key, { ttlSeconds: 300 }); // 5-minute signed URL
 }
 

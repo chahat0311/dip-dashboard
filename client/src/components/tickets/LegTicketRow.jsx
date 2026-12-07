@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { confirmFields } from '../../api/tickets.js';
+import { confirmFields, submitTypedTicket } from '../../api/tickets.js';
 import { formatCheckValue, formatDate, formatDateTimeIST, formatTime, FIELD_LABELS, redChecks } from '../../lib/format.js';
 import Submitted from '../ui/Submitted.jsx';
 import ConfirmFieldsForm from './ConfirmFieldsForm.jsx';
@@ -8,8 +8,15 @@ import { ParseBadge, ReviewBadge } from './StatusBadge.jsx';
 
 const SHOWN = [['train_no', 'Train'], ['date', 'Date'], ['time', 'Time'], ['from_station', 'From'], ['to_station', 'To']];
 
-/** One approved itinerary leg on REP-09: upload, status, confirm form, and red mismatches. */
-export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploading, uploadError }) {
+// The leg's planned date and time in India time, to pre-fill the "type the details" form.
+const istParts = (iso) => {
+  const d = new Date(new Date(iso).getTime() + 330 * 60 * 1000).toISOString();
+  return { date: d.slice(0, 10), time: d.slice(11, 16) };
+};
+
+/** One approved itinerary leg on REP-09: upload or type the ticket, status, confirm form, and red mismatches. */
+export default function LegTicketRow({ leg, itineraryId, entry, onUpload, onChanged, uploading, uploadError }) {
+  const [typing, setTyping] = useState(false);
   const ticket = entry?.ticket;
   const checks = entry?.checks ?? [];
   const reds = redChecks(checks);
@@ -35,6 +42,35 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
     }
   };
 
+  const sendTyped = async (values) => {
+    setSaving(true);
+    setFieldErrors({});
+    setFormError('');
+    try {
+      await submitTypedTicket(itineraryId, leg.id, values);
+      setTyping(false);
+      await onChanged();
+    } catch (err) {
+      setFieldErrors(err.fields ?? {});
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const typedForm = (
+    <ConfirmFieldsForm
+      initial={{ train_no: leg.train_no ?? '', ...istParts(leg.depart_at), from_station: leg.from ?? '', to_station: leg.to ?? '' }}
+      intro="Type the details exactly as they are on your ticket (we filled in what your itinerary says). They are checked the same way as an uploaded PDF."
+      submitLabel="Submit ticket details"
+      saving={saving} errors={fieldErrors} formError={formError} onSubmit={sendTyped}
+    />
+  );
+  const typeToggle = (
+    <button type="button" className="tk-link" onClick={() => setTyping((t) => !t)}>
+      {typing ? 'Cancel' : 'No PDF? Type the ticket details instead'}
+    </button>
+  );
+
   const parsed = ticket?.parsed ?? {};
   return (
     <li className={`tk-leg${reds.length ? ' has-red' : ''}`}>
@@ -53,7 +89,11 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
       </div>
 
       {!ticket && (
-        <PdfDropzone busy={uploading} onFile={(f) => onUpload(leg, f)} />
+        <>
+          {!typing && <PdfDropzone busy={uploading} onFile={(f) => onUpload(leg, f)} />}
+          {typeToggle}
+          {typing && typedForm}
+        </>
       )}
 
       {ticket?.parse_status === 'queued' && (
@@ -107,8 +147,13 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
               ))}
             </ul>
           )}
+          {ticket.parsed?.source === 'typed' && <p className="tk-muted">Typed in by you (no PDF).</p>}
           {ticket.review_status !== 'verified' && (
-            <PdfDropzone compact label={rejected ? 'Upload corrected ticket' : 'Replace ticket'} busy={uploading} onFile={(f) => onUpload(leg, f)} />
+            <>
+              {!typing && <PdfDropzone compact label={rejected ? 'Upload corrected ticket' : 'Replace ticket'} busy={uploading} onFile={(f) => onUpload(leg, f)} />}
+              {typeToggle}
+              {typing && typedForm}
+            </>
           )}
         </>
       )}

@@ -30,6 +30,14 @@ router.post('/itineraries/:id/tickets', requireRole('rep'), singlePdf, asyncHand
   res.status(201).json(ticket);
 }));
 
+// S5.1 - Rep types the ticket details for a leg instead of uploading a PDF
+router.post('/itineraries/:id/tickets/typed', requireRole('rep'), asyncHandler(async (req, res) => {
+  const ticket = await service.submitTypedTicket({
+    user: req.user, itineraryId: parseId(req.params.id), legId: req.body?.leg_id, body: req.body,
+  });
+  res.status(201).json(ticket);
+}));
+
 // S5.1 - Rep confirms / edits the parsed fields
 router.patch('/tickets/:id/fields', requireRole('rep'), asyncHandler(async (req, res) => {
   res.json(await service.patchFields({ user: req.user, ticketId: parseId(req.params.id), body: req.body }));

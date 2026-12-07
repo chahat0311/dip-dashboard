@@ -13,7 +13,7 @@ const FIELDS = [
  * The boxes keep their own text (defaultValue) and are read when the rep confirms: Chrome's date and time
  * boxes lose what was typed if React rewrites them on every keystroke.
  */
-export default function ConfirmFieldsForm({ initial = {}, missing = [], saving, errors = {}, formError, onSubmit }) {
+export default function ConfirmFieldsForm({ initial = {}, missing = [], saving, errors = {}, formError, onSubmit, intro, submitLabel = 'Confirm details' }) {
   function submit(e) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -23,9 +23,9 @@ export default function ConfirmFieldsForm({ initial = {}, missing = [], saving, 
   return (
     <form className="tk-form" onSubmit={submit} noValidate>
       <p className="tk-form__intro">
-        {missing.length > 0
+        {intro ?? (missing.length > 0
           ? `We could not read ${missing.map((k) => FIELD_LABELS[k]?.toLowerCase() ?? k).join(', ')} from this PDF. Fill in what is missing, check the rest against your ticket, then confirm.`
-          : 'Check these details against your ticket, then confirm.'}
+          : 'Check these details against your ticket, then confirm.')}
       </p>
       <div className="tk-form__grid">
         {FIELDS.map(([key, type, placeholder]) => (
@@ -38,7 +38,7 @@ export default function ConfirmFieldsForm({ initial = {}, missing = [], saving, 
       </div>
       {formError && <p className="tk-error" role="alert">{formError}</p>}
       <button type="submit" className="tk-btn tk-btn--primary" disabled={saving}>
-        {saving ? 'Checking…' : 'Confirm details'}
+        {saving ? 'Checking…' : submitLabel}
       </button>
     </form>
   );

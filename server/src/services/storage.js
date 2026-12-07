@@ -9,7 +9,7 @@ import express from 'express';
 
 const DRIVER = process.env.STORAGE_DRIVER ?? 'local';
 const LOCAL_DIR = path.resolve(process.env.STORAGE_LOCAL_DIR ?? './storage');
-const KEY_RE = /^(?:(?:tickets|exports)\/[0-9a-f-]{36}\.(?:pdf|xlsx)|photos\/[0-9a-f-]{36}\.jpg)$/; // photos: geotags
+const KEY_RE = /^(?:(?:tickets|exports|bookings)\/[0-9a-f-]{36}\.(?:pdf|xlsx)|photos\/[0-9a-f-]{36}\.jpg)$/; // photos: geotags; bookings: stays
 const TYPES = {
   pdf: 'application/pdf',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -23,6 +23,14 @@ function assertKey(key) {
 }
 
 // ---------- S3 ----------
+// STORAGE_DRIVER=db keeps files in Postgres (stored_files, migration 020): fine for a demo-sized app, and the
+// files survive restarts on hosts with a throwaway disk. Signed links work exactly as for the local driver.
+let dbPool;
+async function db() {
+  dbPool ??= (await import('../db/index.js')).pool;
+  return dbPool;
+}
+
 let s3Promise;
 async function s3() {
   s3Promise ??= (async () => {
@@ -55,6 +63,13 @@ export async function putObject(key, buffer, contentType) {
     await client.send(new sdk.PutObjectCommand({ Bucket: bucket, Key: key, Body: buffer, ContentType: contentType }));
     return;
   }
+  if (DRIVER === 'db') {
+    await (await db()).query(
+      `INSERT INTO stored_files (key, content, content_type) VALUES ($1, $2, $3)
+       ON CONFLICT (key) DO UPDATE SET content = EXCLUDED.content, content_type = EXCLUDED.content_type`,
+      [key, buffer, contentType ?? TYPES[key.split('.').pop()]]);
+    return;
+  }
   await fs.mkdir(path.dirname(localPath(key)), { recursive: true });
   await fs.writeFile(localPath(key), buffer);
 }
@@ -66,6 +81,11 @@ export async function getObject(key) {
     const out = await client.send(new sdk.GetObjectCommand({ Bucket: bucket, Key: key }));
     return Buffer.from(await out.Body.transformToByteArray());
   }
+  if (DRIVER === 'db') {
+    const { rows: [row] } = await (await db()).query('SELECT content FROM stored_files WHERE key = $1', [key]);
+    if (!row) throw new Error('File not found');
+    return row.content;
+  }
   return fs.readFile(localPath(key));
 }
 
@@ -74,6 +94,10 @@ export async function deleteObject(key) {
   if (DRIVER === 's3') {
     const { sdk, client, bucket } = await s3();
     await client.send(new sdk.DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    return;
+  }
+  if (DRIVER === 'db') {
+    await (await db()).query('DELETE FROM stored_files WHERE key = $1', [key]);
     return;
   }
   await fs.rm(localPath(key), { force: true });
@@ -113,7 +137,7 @@ localFilesRouter.get('/signed', async (req, res) => {
     const expected = Buffer.from(sign(key, exp, dl), 'hex');
     const given = Buffer.from(String(sig ?? ''), 'hex');
     if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return res.sendStatus(404);
-    const data = await fs.readFile(localPath(key));
+    const data = await getObject(key);
     res.set({
       'Content-Type': TYPES[key.split('.').pop()],
       'Content-Disposition': dl ? `attachment; filename="${String(dl).replace(/[^\w.\- ]/g, '_')}"` : 'inline',

@@ -230,6 +230,11 @@ export function createItineraryRepos(pool) {
           const { rows: oldLegs } = live
             ? await client.query('SELECT * FROM itinerary_legs WHERE itinerary_id = $1', [live.id])
             : { rows: [] };
+          const { rows: oldStays } = live
+            ? await client.query(
+              `SELECT seq, name, state, city, address, location_link, check_in::text AS check_in, check_out::text AS check_out
+                 FROM itinerary_stays WHERE itinerary_id = $1`, [live.id])
+            : { rows: [] };
           if (live) {
             await client.query(
               `UPDATE itineraries SET status = 'Superseded', approved_by = NULL, approved_at = NULL WHERE id = $1`, [live.id]);
@@ -262,6 +267,12 @@ export function createItineraryRepos(pool) {
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
               [itinerary.id, i + 1, st.name, st.state, st.city, st.address, st.location_link, st.check_in, st.check_out],
             );
+            // A booking already submitted for an unchanged stay stays with it.
+            const same = oldStays.find((o) => sameStay(o, st));
+            if (same) {
+              await client.query('UPDATE stay_bookings SET itinerary_id = $1, stay_seq = $2 WHERE itinerary_id = $3 AND stay_seq = $4',
+                [itinerary.id, i + 1, live.id, same.seq]);
+            }
           }
           await client.query('COMMIT');
           return { itinerary };

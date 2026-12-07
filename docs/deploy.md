@@ -50,6 +50,6 @@ The role is `head`, `committee` or `rep`. For a rep, use the group's id: `(SELEC
 ## Good to know
 
 - **Free Render services sleep when idle.** The first request after a while can take up to a minute, so refresh if the first page load fails.
-- **Uploaded files are lost on restart.** Ticket PDFs and exports are stored on the API's disk, which a free Render service clears whenever it restarts. To keep them, set `STORAGE_DRIVER=s3` and the S3 settings.
+- **Uploaded files are kept in the database.** `render.yaml` sets `STORAGE_DRIVER=db`, so ticket PDFs, exports and geotag photos survive restarts (a free Render service wipes its disk). If you set the API up by hand, add `STORAGE_DRIVER=db` in Render → dip-api → Environment.
 - **The email login is off in production unless `DEMO_LOGIN=true`.** Locally it is on with `DEV_LOGIN=true` in `server/.env`.
 - **Geotags need HTTPS.** The camera and location only work on a secure address. The Netlify site is HTTPS, and `localhost` also works for local testing. Each rep posts 3 geotagged photos a day while the Head has **trip mode** on (Home page).

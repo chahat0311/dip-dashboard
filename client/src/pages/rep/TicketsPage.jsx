@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api, getMe } from '../../api/http.js';
 import { listItineraryTickets, uploadTicket } from '../../api/tickets.js';
 import LegTicketRow from '../../components/tickets/LegTicketRow.jsx';
+import StayBookings from '../../components/tickets/StayBookings.jsx';
 import { usePolling } from '../../hooks/usePolling.js';
 import { normalizeLeg } from '../../lib/format.js';
 import '../../styles/tickets.css';
@@ -98,6 +99,7 @@ export default function TicketsPage() {
               <LegTicketRow
                 key={leg.id}
                 leg={leg}
+                itineraryId={itinerary.id}
                 entry={byLeg.get(leg.id)}
                 uploading={uploadingLeg === leg.id}
                 uploadError={uploadErrors[leg.id]}
@@ -106,6 +108,9 @@ export default function TicketsPage() {
               />
             ))}
           </ul>
+          <h2>Stay bookings</h2>
+          <p className="tk-muted">For each place you stay, add the booking reference (and the confirmation PDF if you have it). The committee checks it.</p>
+          <StayBookings itineraryId={itinerary.id} mode="rep" />
         </>
       )}
     </main>

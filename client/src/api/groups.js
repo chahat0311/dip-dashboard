@@ -41,3 +41,14 @@ export function uploadGeotag(groupId, photo, { lat, lon, accuracy, takenAt, plac
 }
 export const postCheckin = (groupId, body) => api.post(`/groups/${groupId}/checkins`, body);
 export const postDelay = (groupId, body) => api.post(`/groups/${groupId}/delays`, body);
+
+// Stay bookings: booking reference (and optional PDF) for each approved stay; committee verifies or sends back
+export const listStayBookings = (itineraryId) => api.get(`/itineraries/${itineraryId}/stay-bookings`);
+export function submitStayBooking(itineraryId, seq, { bookingRef, note, file }) {
+  const form = new FormData();
+  form.append('booking_ref', bookingRef);
+  if (note) form.append('note', note);
+  if (file) form.append('file', file);
+  return api.upload(`/itineraries/${itineraryId}/stays/${seq}/booking`, form);
+}
+export const decideStayBooking = (bookingId, decision, note) => api.post(`/stay-bookings/${bookingId}/decision`, { decision, note });

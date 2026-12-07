@@ -68,7 +68,9 @@ export default function TicketDetailDrawer({ item, onClose, onChanged }) {
 
         <div className="tk-drawer__body">
           <section className="tk-drawer__pdf" aria-label="Uploaded ticket">
-            <iframe title="Uploaded ticket PDF" src={ticketFileUrl(ticket.id)} />
+            {ticket.has_file === false
+              ? <p className="tk-notice">The rep typed these details in, so there is no PDF. Compare them with the itinerary on the right.</p>
+              : <iframe title="Uploaded ticket PDF" src={ticketFileUrl(ticket.id)} />}
           </section>
 
           <section className="tk-drawer__compare">

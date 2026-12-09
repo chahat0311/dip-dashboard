@@ -1,3 +1,18 @@
+// FILE: server/src/controllers/constraints.js  (feature: travel constraints / restricted places)
+// Client: client/src/pages/PlacesPage.jsx (list, add, edit, withdraw, history) via client/src/api/groups.js.
+// DB tables: constraints, constraint_change_log (history of every change), admin_action_log,
+//            constraint_impacts + constraint_notifications (read for the impacts list).
+// Every create / edit / withdraw runs in one transaction and calls services/constraintImpact.js
+// recheckConstraint, which re-runs the itinerary auto-check and notifies affected groups.
+// Routes (under /api/v1/constraints):
+//   GET    /                 list (reps see only active ones, without staff ids)
+//   POST   /                 committee/head add
+//   PATCH  /:id              committee/head edit
+//   POST   /:id/withdraw     committee/head withdraw
+//   GET    /:id/log          change history
+//   GET    /:id/impacts      itineraries this constraint affects
+//   GET    /notifications    my constraint notices
+
 // S6.1  Committee adds, edits and withdraws travel constraints; the auto-check uses them; every change is logged.
 //
 // Mounted in app.js:  app.use('/api/v1/constraints', constraintsRouter)
@@ -7,8 +22,10 @@ import { pool, withTransaction } from '../db/index.js';
 import { requireRole } from '../middleware/accessControl.js';
 import { lockGroups, recheckConstraint } from '../services/constraintImpact.js';   // S6.2
 
+// Small wrapper so the handlers use one object for plain queries and transactions.
 const db = { query: (text, params) => pool.query(text, params), withTransaction };
 
+// Local error type: `wrap` turns it into a JSON response; any other error goes to app.js's handler.
 class HttpError extends Error {
   constructor(status, code, message, details) { super(message); Object.assign(this, { status, code, details }); }
 }
@@ -39,6 +56,8 @@ function endConflicts(end, c) {
   return Boolean(end.day) && end.day >= c.start_date && end.day <= c.end_date;
 }
 
+// Older standalone conflict check (kept for reuse through runConstraintCheck). The live auto-check
+// is autoCheck.js rule 5.
 function findConflicts(legs, constraints) {
   const failures = [];
   legs.forEach((leg, i) => {
@@ -73,6 +92,7 @@ function isRealDate(s) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === s;
 }
 
+// Validate a constraint form: state and reason required, real YYYY-MM-DD dates, end not before start.
 function clean(input) {
   const errors = {};
   const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -104,6 +124,7 @@ async function getConstraint(conn, id, { lock = false } = {}) {
   return rows[0];
 }
 
+// Write the change to constraint_change_log (shown as history) and to the general admin_action_log.
 async function logChange(conn, { id, action, userId, changes = {}, note = null }) {
   const { rows: [log] } = await conn.query(
     `INSERT INTO constraint_change_log (constraint_id, action, changed_by, changes, note) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
@@ -117,6 +138,7 @@ async function logChange(conn, { id, action, userId, changes = {}, note = null }
 const router = express.Router();
 const canEdit = requireRole('committee', 'head');
 
+// Any non-numeric :id is a 404 straight away.
 router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(404).json({ error: 'not_found', message: 'Constraint not found' })));
 
 router.get('/', requireRole('rep', 'committee', 'head'), wrap(async (req, res) => {
@@ -127,6 +149,7 @@ router.get('/', requireRole('rep', 'committee', 'head'), wrap(async (req, res) =
   res.json(isRep ? rows.map(({ set_by, withdrawn_by, ...rest }) => rest) : rows);
 }));
 
+// Add a constraint, log it, then re-check every live itinerary against it.
 router.post('/', canEdit, wrap(async (req, res) => {
   const c = clean(req.body || {});
   const row = await db.withTransaction(async (tx) => {
@@ -142,6 +165,8 @@ router.post('/', canEdit, wrap(async (req, res) => {
   res.status(201).json(row);
 }));
 
+// Edit: merge the allowed fields into the current row, record only the fields that changed
+// as { field: [old, new] }, then re-check itineraries.
 router.patch('/:id', canEdit, wrap(async (req, res) => {
   const body = req.body || {};
   const row = await db.withTransaction(async (tx) => {
@@ -162,6 +187,7 @@ router.patch('/:id', canEdit, wrap(async (req, res) => {
   res.json(row);
 }));
 
+// Withdraw (soft delete): status becomes 'withdrawn'; itineraries it blocked are cleared by the re-check.
 router.post('/:id/withdraw', canEdit, wrap(async (req, res) => {
   const note = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) || null : null;
   const row = await db.withTransaction(async (tx) => {

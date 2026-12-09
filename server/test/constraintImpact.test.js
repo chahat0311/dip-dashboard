@@ -1,3 +1,7 @@
+// FILE: server/test/constraintImpact.test.js  (run by `npm test`)
+// Tests services/constraintImpact.js: which itineraries a constraint hits (IST day boundaries) and the
+// re-check that runs when a constraint is created, edited or withdrawn (with a fake transaction).
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { impactOf, lockGroups, recheckConstraint } from '../src/services/constraintImpact.js';

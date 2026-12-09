@@ -1,3 +1,7 @@
+// [label, colour] for each status.
+// FILE: client/src/components/tickets/StatusBadge.jsx
+// Coloured badges for a ticket's parse_status and review_status (values from the server's tickets table).
+
 const PARSE = {
   none: ['Not uploaded', 'neutral'],
   queued: ['Queued', 'info'],

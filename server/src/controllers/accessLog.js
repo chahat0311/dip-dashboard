@@ -1,3 +1,9 @@
+// FILE: server/src/controllers/accessLog.js  (feature: Access log page, head only)
+// Route: GET /api/v1/access-log[?status=401|403|404]
+// DB tables: access_log (written by middleware/accessControl.js auditDenials and by sign-in failures),
+//            users + roles (to show who made the request).
+// Client: client/src/pages/AccessLogPage.jsx.
+
 // C10 access log screen (US7): the Head of DIP reads the requests the server refused (401/403/404).
 // middleware/accessControl.js auditDenials writes the rows; this route only reads them.
 import express from 'express';

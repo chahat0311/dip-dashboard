@@ -1,3 +1,5 @@
+// FILE: server/test/ticketParser.test.js  (run by `npm test`) - tests c4-tickets/ticket.parser.js on IRCTC ticket text.
+
 // IRCTC e-tickets (ERS) print the station labels on one line and the stations on the next.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

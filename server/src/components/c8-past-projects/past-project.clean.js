@@ -1,9 +1,14 @@
+// FILE: c8-past-projects/past-project.clean.js  (feature: past projects archive - cleaning helpers)
+// Pure functions, no database. Used by past-project.service.js (add/edit form) and past-project.import.js
+// (spreadsheet upload), and tested in past-project.test.js.
+
 // Pure cleaning / validation helpers for past-project rows (used by both the form and the file import).
 // Real data is messy: wrapping curly quotes, trailing commas, "2023-24" vs "2023-2024", links typed without https://.
 const QUOTES = '"\'\u2018\u2019\u201C\u201D\u00AB\u00BB';
 const LEADING = new RegExp(`^[\\s${QUOTES}]+`);
 const TRAILING = new RegExp(`[\\s${QUOTES},;]+$`);
 
+// Collapse spaces, then strip quotes/commas from both ends of a title.
 export function cleanTitle(raw) {
   return String(raw ?? '')
     .replace(/[\s\u00A0]+/g, ' ')

@@ -1,3 +1,5 @@
+-- Used by: components/c4-tickets (tickets, ticket_checks, settings) and components/c9-manifest (export_jobs, delay_reports).
+
 -- Sprint 5b: C4 Ticket Verification (tickets, ticket_checks) and C9 Manifest Export (export_jobs).
 -- Assumes existing tables: users(id), itineraries(id), itinerary_legs(id).
 -- Applied by `npm run migrate` like every other migration (no BEGIN/COMMIT here: the runner wraps each file).

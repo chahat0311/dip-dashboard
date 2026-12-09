@@ -1,3 +1,5 @@
+// FILE: server/test/notifications.test.js  (run by `npm test`) - tests the c7-notifications routes and helpers.
+
 // N1 (C7 in-app notifications): role rules, ownership and the createNotification helper.
 // Runs against an in-memory fake of the database, so no Postgres is needed (same approach as the other route tests).
 import { describe, test } from 'node:test';

@@ -1,3 +1,7 @@
+// FILE: client/src/pages/committee/TrackingMap.jsx  (route /committee/tracking and the map on the staff Home page)
+// Server: GET /api/v1/tracking -> server/src/controllers/tracking.js (latest check-in + delay per group).
+// Map library: Leaflet (OpenStreetMap tiles).
+
 // S1.2 (US1) committee view: assigned groups on a map, refreshed every 20 s, delays over 30 min highlighted.
 // The server decides what is highlighted (GET /tracking returns `highlighted`), so the rule lives in one place.
 // The map is kept focused: it cannot be dragged and ignores page scrolling. Click a group (in the list or its pin)
@@ -23,6 +27,7 @@ const fmt = (iso) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kol
 const where = (r) => r.place_label || (r.last_checkin ? `${r.last_checkin.latitude.toFixed(4)}, ${r.last_checkin.longitude.toFixed(4)}` : '');
 const pointOf = (r) => [r.last_checkin.latitude, r.last_checkin.longitude];
 
+// Popup text for a pin, built with DOM nodes (textContent), so group names can never inject HTML.
 function popupFor(r) {
   const box = document.createElement('div');
   const title = document.createElement('strong'); title.textContent = `${r.group.code} ${r.group.title || ''}`.trim();
@@ -41,6 +46,8 @@ export default function TrackingMap() {
   const [selected, setSelected] = useState(Number(useSearchParams()[0].get('group')) || null);
   const mapEl = useRef(null), map = useRef(null), markers = useRef(null), pins = useRef(new Map()), placed = useRef(false);
 
+  //     const m = L.map
+  // Create the Leaflet map once when the page opens, and remove it when the page closes.
   useEffect(() => {
     const m = L.map(mapEl.current, {
       dragging: false, scrollWheelZoom: false, keyboard: false, boxZoom: false,
@@ -64,6 +71,8 @@ export default function TrackingMap() {
     return () => { el.removeEventListener('wheel', onWheel); m.remove(); map.current = null; };
   }, []);
 
+  //     let ctl;
+  // Fetch positions now and every 20 seconds; a new request cancels the previous one.
   useEffect(() => {
     let ctl;
     async function refresh() {
@@ -87,6 +96,8 @@ export default function TrackingMap() {
   const showAll = () => { fitAll(); setSelected(null); };
 
   // Redraw pins on every refresh; move the view only the first time (or when a group is chosen).
+  //     const r = rows.find
+  // When a group is selected, fly to its last position and open its popup.
   useEffect(() => {
     if (!map.current) return;
     markers.current.clearLayers();

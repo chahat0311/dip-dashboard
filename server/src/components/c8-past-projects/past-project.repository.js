@@ -1,3 +1,7 @@
+// FILE: c8-past-projects/past-project.repository.js  (SQL only)
+// DB table: past_projects (title, title_key, year_label, group_label, group_no, link_url, theme).
+// Used by: past-project.service.js.
+
 // SQL for C8 past projects.
 // Sort options for the list. Every one ends in id so the order is stable across pages.
 export const SORTS = {
@@ -7,6 +11,7 @@ export const SORTS = {
   title: 'title ASC, id ASC',
 };
 
+// Filtered page of projects. count(*) OVER() returns the total number of matches on every row.
 export async function list(db, { year, group, theme, sort, limit, offset }) {
   const where = [];
   const params = [];
@@ -25,6 +30,7 @@ export async function list(db, { year, group, theme, sort, limit, offset }) {
   return rows;
 }
 
+// Distinct years, groups and themes (with counts) for the filter dropdowns.
 export async function filterOptions(db) {
   const [years, groups, themes] = await Promise.all([
     db.query('SELECT DISTINCT year_label FROM past_projects ORDER BY year_label DESC'),

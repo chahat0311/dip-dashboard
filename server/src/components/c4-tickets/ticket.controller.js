@@ -1,3 +1,16 @@
+// FILE: c4-tickets/ticket.controller.js  (feature: train/bus/flight tickets - HTTP routes)
+// Mounted at /api/v1 through routes/sprint5b.js. Each handler checks role, calls ticket.service.js, returns JSON.
+// Callers on the client: client/src/api/tickets.js, used by pages/rep/TicketsPage.jsx (rep uploads)
+// and pages/committee/TicketVerificationPage.jsx + TicketDetailDrawer.jsx (committee/head review).
+// Routes:
+//   POST  /itineraries/:id/tickets   rep uploads one PDF for a leg (multipart field "file", body leg_id)
+//   PATCH /tickets/:id/fields        rep corrects the fields read from the PDF
+//   GET   /itineraries/:id/tickets   tickets + checks for one itinerary
+//   GET   /tickets                   committee/head review table with filters and paging
+//   GET   /tickets/:id/checks        the check rows for one ticket
+//   GET   /tickets/:id/file          redirect to a short-lived signed URL of the PDF
+//   POST  /tickets/:id/verify|flag   committee/head approve or reject a ticket
+
 // Thin Express handlers for C4 (A3 4.3: controllers check role, call the service, return JSON).
 // Mount:  app.use('/api/v1', ticketRoutes);   (after your session + CSRF middleware)
 import express from 'express';
@@ -8,6 +21,8 @@ import * as service from './ticket.service.js';
 
 const router = express.Router();
 
+// multer keeps the uploaded PDF in memory (max size from the service, one file).
+// Upload errors are turned into our JSON errors: 413 too large, 422 anything else.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: service.MAX_TICKET_BYTES, files: 1 } });
 const singlePdf = (req, res, next) =>
   upload.single('file')(req, res, (err) => {
@@ -16,6 +31,7 @@ const singlePdf = (req, res, next) =>
     return next(new HttpError(422, 'VALIDATION', 'Could not read the upload.', { file: err.message }));
   });
 
+// Role groups used by the routes below.
 const ALL_VIEWERS = requireRole('rep', 'committee', 'head');
 const REVIEWERS = requireRole('committee', 'head');
 

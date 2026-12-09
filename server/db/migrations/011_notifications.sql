@@ -1,3 +1,5 @@
+-- Used by: components/c7-notifications (the bell). The trigger below also writes rows when an itinerary is decided.
+
 -- N1 / A3 Figure 4 (C7): in-app Notification. Additive only: one new table, no existing table is touched.
 -- Re-runnable (IF NOT EXISTS) so CI's "db:setup twice" step stays green.
 -- Numbered 011: 009 is past projects and 010 is S6.2.

@@ -1,3 +1,8 @@
+// FILE: client/src/pages/HomePage.jsx  (route /home, every role)
+// Server calls (api/groups.js): GET /groups and GET /trip-mode (staff), GET /groups/:id, GET /groups/:id/daily-plan
+// and GET /constraints (rep). Server files: controllers/groups.js, geotags.js, dailyPlan.js, constraints.js.
+// Also shows: TrackingMap.jsx (staff map), TripModeSwitch.jsx (head), TripPanel.jsx (rep geotags/check-ins).
+
 // Home dashboard: what needs this person's attention, by role. Every card links to the page that deals with it.
 //   Committee / Head: counts that open filtered pages, then the group map.
 //   Rep: their trip at a glance (next departure, itinerary, stays, next day's plan, places not allowed, members).
@@ -12,6 +17,7 @@ import TrackingMap from './committee/TrackingMap.jsx';
 import { pendingTickets, ticketsLink } from './groups/groupLabels.js';
 import '../styles/groups.css';
 
+// A clickable number card that opens a filtered page.
 const Stat = ({ to, value, label, alert }) => (
   <Link to={to} className={`gp-stat${alert && value > 0 ? ' alert' : ''}`}><strong>{value}</strong><span>{label}</span></Link>
 );
@@ -22,6 +28,7 @@ const todayIST = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slic
 const daysUntil = (when) => Math.ceil((new Date(when) - Date.now()) / 86_400_000);
 const place = (station, city) => station || city;
 
+// Tiny loader hook: run `load()` once, and again whenever `key` changes; returns [data, error].
 function useLoad(load, key) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -30,6 +37,7 @@ function useLoad(load, key) {
   return [data, error];
 }
 
+// Committee / head home: counts across their groups (tickets waiting, flagged, missing, delays...) + map.
 function StaffHome({ user }) {
   const [version, setVersion] = useState(0); // bumped when trip mode changes, to reload the counts
   const [data, error] = useLoad(() => Promise.all([listGroups().then((d) => d.items), getTripMode()]), version);
@@ -54,6 +62,8 @@ function StaffHome({ user }) {
   );
 }
 
+// Rep home: their group's next departure, itinerary status, stays, the next planned day, restricted places,
+// members, and the trip-mode panel for geotags.
 function RepHome({ user }) {
   const [version, setVersion] = useState(0); // bumped after a check-in, delay or geotag, to refresh the cards
   const [data, error] = useLoad(() => Promise.all([
@@ -62,6 +72,7 @@ function RepHome({ user }) {
   if (error) return <p className="error">{error}</p>;
   if (!data) return <p className="hint">Loading…</p>;
   const [{ group: g, members, legs, stays, checkins }, plan, restrictions] = data;
+  // Work out "what's next" from the loaded data.
   const next = legs.find((l) => new Date(l.depart_at) > new Date());
   const nextDay = plan.days.find((d) => d.date >= todayIST());
   const days = next ? daysUntil(next.depart_at) : null;
@@ -143,6 +154,7 @@ function RepHome({ user }) {
   );
 }
 
+// Pick the staff or rep version by role.
 export default function HomePage({ user }) {
   return (
     <section className="gp-page">

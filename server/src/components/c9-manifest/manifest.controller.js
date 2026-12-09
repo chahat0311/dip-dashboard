@@ -1,3 +1,12 @@
+// FILE: c9-manifest/manifest.controller.js  (feature: Excel travel manifest - HTTP routes)
+// Mounted at /api/v1 through routes/sprint5b.js. Committee and head only.
+// Client: client/src/api/exports.js, used by client/src/pages/manifest/ManifestPage.jsx.
+// Routes:
+//   POST /exports/manifest       start an export (body: format 'xlsx', optional from/to dates) -> 202 + job
+//   GET  /exports                my recent exports
+//   GET  /exports/:id            one export's status (the page polls this until 'ready')
+//   GET  /exports/:id/download   redirect to a 5-minute signed download link
+
 // Thin Express handlers for C9 (A3 5.3). Mount:  app.use('/api/v1', manifestRoutes);
 import express from 'express';
 import { asyncHandler, parseId } from '../../lib/httpError.js';

@@ -1,3 +1,6 @@
+-- Used by: authController.js (roles.code = req.user.role) and groups (themes). Today only rep, committee
+-- and head can sign in (fellow/warden were switched off in 014 and 018).
+
 -- T3 / A3 Figure 4 (C1, C8): Role and Theme reference data.
 CREATE TABLE roles (
   id            SMALLSERIAL PRIMARY KEY,

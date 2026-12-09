@@ -1,3 +1,7 @@
+// FILE: client/src/components/geotag/GeotagCamera.jsx  (opened from TripPanel.jsx)
+// No server call itself: the stamped photo is handed back through onUpload (TripPanel -> POST /groups/:gid/geotags).
+// Browser APIs: camera (getUserMedia), GPS (geolocation.watchPosition).
+
 // Geotag camera: opens the phone's back camera, shows the live coordinates and time over the picture, and on
 // "Take photo" stamps them onto the image (stamp.js). The rep checks it, then uploads or retakes.
 import { useEffect, useRef, useState } from 'react';
@@ -11,6 +15,9 @@ export default function GeotagCamera({ label, onUpload, onClose }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  //     let stream;
+  // On open: start the back camera, follow the GPS position and tick a clock every second.
+  // On close: stop the camera, the GPS watch and the clock.
   useEffect(() => {
     let stream;
     let watch;
@@ -32,8 +39,10 @@ export default function GeotagCamera({ label, onUpload, onClose }) {
     };
   }, []);
 
+  // Free the preview image's memory when it is replaced or the camera closes.
   useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url); }, [shot]);
 
+  // "Take photo": draw the current video frame with the location/time bar into a JPEG (stamp.js).
   async function capture() {
     const v = video.current;
     const info = { ...pos, when: new Date().toISOString(), label };

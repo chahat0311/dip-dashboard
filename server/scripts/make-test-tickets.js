@@ -1,3 +1,7 @@
+// FILE: server/scripts/make-test-tickets.js  (developer tool, not part of the app)
+// Writes two sample ticket PDFs into the current folder to test ticket upload by hand:
+// one that matches the seeded G01 leg and one with a wrong date (should be flagged red).
+
 // Generates two text-PDF tickets for the S5.1 / S5.2 manual test (needs devDependency pdfkit).
 //   node scripts/make-test-tickets.js
 // Edit MATCHING to equal your approved test leg; the second ticket has a wrong date, so it must flag red.

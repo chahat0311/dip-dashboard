@@ -1,3 +1,5 @@
+-- Used by: c8-past-projects (theme filter/sort). The theme is computed by PostgreSQL from the title.
+
 -- A theme for each past project, worked out from words in its title, so the list can be filtered and sorted by theme.
 ALTER TABLE past_projects ADD COLUMN IF NOT EXISTS theme TEXT GENERATED ALWAYS AS (CASE
   WHEN title ~* '(wildlife|tiger|forest|jungle|grove|sundarban|eucalyptus|island|waters|ecolog|conservation|waste|\mriver|\mlake)'

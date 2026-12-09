@@ -1,3 +1,8 @@
+// FILE: c4-tickets/ticket.parser.js  (feature: read fields out of a ticket PDF)
+// Input: the PDF bytes (from storage). Output: { fields: {train_no, date, time, from_station, to_station}, missing: [...] }.
+// Used by: ticket.service.js processTicket (on the worker) and controllers/pdfRead.js (the itinerary form's
+// "read from PDF" button). Library: pdfjs-dist (text extraction only, no OCR).
+
 // Ticket reading (A3 D9): text extraction with pdfjs-dist + rule-based matching. No OCR.
 // E-tickets are text PDFs. When a field cannot be read with confidence it is reported as missing and the
 // Rep confirms it (parse_status = needs_confirmation). Tune the patterns below against your real sample tickets.
@@ -9,6 +14,7 @@ const REQUIRED = ['train_no', 'date', 'time', 'from_station', 'to_station'];
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 const STOP = 'To|Start|Boarding|Departure|Reservation|Arrival|Date|Class|Quota|Train|PNR|Passenger|Distance|Ticket|Resv|Reserved';
 
+// Open the PDF (at most 5 pages, 15 s time limit) and turn each page's text pieces into lines.
 export async function extractText(buffer) {
   const task = getDocument({
     data: new Uint8Array(buffer),
@@ -33,6 +39,8 @@ export async function extractText(buffer) {
   }
 }
 
+// pdf.js gives text pieces with x/y positions. Pieces whose y is within 2.5 units are the same line;
+// lines are ordered top to bottom and pieces left to right.
 function itemsToLines(items) {
   const rows = [];
   for (const it of items) {
@@ -52,12 +60,14 @@ function itemsToLines(items) {
     .join('\n');
 }
 
+// Build "YYYY-MM-DD", or null if the day does not exist (e.g. 31/02).
 const isoDate = (y, m, d) => {
   const dt = new Date(Date.UTC(y, m - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return dt.toISOString().slice(0, 10);
 };
 
+// First date in a string: "12-Jan-2027" style, else "12/01/2027" style.
 function firstDate(s) {
   let m = s.match(/(\d{1,2})[-/ ]([A-Za-z]{3,9})[-/ ,]+(\d{4})/);
   if (m) {
@@ -88,6 +98,7 @@ function findDate(flat) {
   return dates.size === 1 ? [...dates][0] : null;
 }
 
+// Departure time, e.g. "Departure* 21:35" or "9.35 pm" -> "21:35".
 function findTime(flat) {
   const m = flat.match(
     /Departure\*?(?: Time)?\s*[:-]?\s*(?:\d{1,2}[-/ ][A-Za-z0-9]{1,9}[-/ ,]+\d{4}\s*)?(\d{1,2})[:.](\d{2})\s*(am|pm)?/i,
@@ -102,6 +113,7 @@ function findTime(flat) {
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
+// 5-digit train number, tried with several label patterns, most specific first.
 function findTrainNo(flat) {
   const patterns = [
     /Train\s*(?:No\.?|Number)\s*\.?\s*\/?\s*(?:Name)?\s*[:-]?\s*(\d{5})\b/i,
@@ -115,6 +127,7 @@ function findTrainNo(flat) {
   return null;
 }
 
+// Generic "From: X" / "To: Y" station patterns for non-IRCTC tickets. A name stops at the next known label.
 const NAME = "([A-Za-z][A-Za-z .&'()\\-]{1,60}?)";
 const FROM_RE = new RegExp(`\\b(?:From(?:\\s*Station)?|Boarding\\s*(?:At|Station))\\s*[:-]?\\s*${NAME}(?=\\s+(?:${STOP})\\b|\\s*$)`, 'i');
 const TO_RE = new RegExp(`\\bTo\\b\\s*[:-]?\\s*${NAME}(?=\\s+(?:${STOP})\\b|\\s*$)`); // case-sensitive on purpose
@@ -140,6 +153,7 @@ export function findErsStations(text) {
   return null;
 }
 
+// Run every finder on the text; IRCTC layout wins for stations when present. `missing` lists empty fields.
 export function parseTicketText(text) {
   const flat = text.replace(/\s+/g, ' ');
   const ers = findErsStations(text);

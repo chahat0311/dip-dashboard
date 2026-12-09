@@ -1,3 +1,6 @@
+/* FILE: client/src/styles/tracking.css
+   Tracking map (pages/committee/TrackingMap.jsx) and its group list. */
+
 .dip-page { display: grid; gap: 12px; }
 .dip-page h2, .dip-hint { margin: 0; }
 .dip-hint { color: var(--muted); }

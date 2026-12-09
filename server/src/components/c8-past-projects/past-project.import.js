@@ -1,3 +1,7 @@
+// FILE: c8-past-projects/past-project.import.js  (feature: past projects - spreadsheet import)
+// Input: an uploaded .xlsx/.csv (bytes from the head's Import panel). Library: exceljs.
+// Output: clean rows + per-row issues + notes, handed back to past-project.service.js importProjects.
+
 // Reads one .xlsx or .csv upload into clean rows. Every sheet of a workbook is read, so one file can carry several years.
 //
 // Columns (header names are matched loosely, case and punctuation ignored):
@@ -13,6 +17,7 @@ import { HttpError } from '../../lib/httpError.js';
 import { cleanTitle, normalizeGroup, normalizeLink, normalizeYear } from './past-project.clean.js';
 
 const MAX_ROWS = 5000;
+// Header spellings we accept for each column, compared after key() strips case and punctuation.
 const ALIASES = {
   title: ['projectname', 'project', 'title', 'projecttitle', 'nameoftheproject'],
   year: ['year', 'academicyear', 'batch'],
@@ -22,6 +27,7 @@ const ALIASES = {
 };
 const key = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+// Excel cells can be plain values, dates, rich text, hyperlinks or formulas: get the visible text.
 function cellText(v) {
   if (v == null) return '';
   if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -37,6 +43,7 @@ function cellText(v) {
 // a link cell may show text ("click here") but point somewhere else: prefer the real target
 const cellLink = (v) => (v && typeof v === 'object' && v.hyperlink ? v.hyperlink : cellText(v));
 
+// CSV: guess the delimiter (; or ,) from the first line. XLSX: load directly.
 async function loadWorkbook(buffer, filename) {
   const wb = new ExcelJS.Workbook();
   if (/\.csv$/i.test(filename)) {
@@ -49,6 +56,7 @@ async function loadWorkbook(buffer, filename) {
   return wb;
 }
 
+// Look in the first 10 rows for the header row (the one with a project-name column).
 function findColumns(ws) {
   for (let r = 1; r <= Math.min(ws.rowCount, 10); r += 1) {
     const cols = {};
@@ -75,6 +83,7 @@ export async function parseSpreadsheet(buffer, filename) {
   const notes = [];
   const sheets = [];
 
+  // Read every sheet. A sheet name like "2023-24" is used as the year when the Year cell is empty.
   for (const ws of wb.worksheets) {
     const found = findColumns(ws);
     if (!found) {
@@ -90,6 +99,7 @@ export async function parseSpreadsheet(buffer, filename) {
       notes.push(`Sheet "${ws.name}" has no Group column, so these projects have no group.`);
     }
 
+    // One data row: skip blank rows, then validate title, year, group and link. Bad rows go to `issues`.
     for (let r = headerRow + 1; r <= ws.rowCount; r += 1) {
       const row = ws.getRow(r);
       const raw = (field) => (cols[field] != null ? row.getCell(cols[field]).value : null);

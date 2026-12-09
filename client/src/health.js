@@ -1,3 +1,7 @@
+// FILE: client/src/health.js
+// What it does: works out the API address (VITE_API_URL) and powers the /health status page in App.jsx.
+// apiBaseUrl() is also used by api.js and api/notifications.js. Tested in client/test/health.test.js.
+
 // Thin helpers for the walking-skeleton health page. Kept free of React so they are easy to unit test.
 
 // The API's address. In a production build with no VITE_API_URL it is '' (same site): the host (Netlify)

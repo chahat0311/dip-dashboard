@@ -1,3 +1,9 @@
+// FILE: client/src/pages/rep/TicketsPage.jsx  (route /rep/tickets, rep only)
+// Server calls: GET /me, GET /groups/:gid/itineraries, GET /itineraries/:id (to find the approved version
+// and its legs), GET /itineraries/:id/tickets, POST /itineraries/:id/tickets (upload).
+// Server files: itineraryController.js and components/c4-tickets/*. One LegTicketRow.jsx per leg.
+// Page is "locked" until the itinerary is Approved.
+
 // REP-09 Tickets (Group Rep). Route suggestion: <Route path="/rep/tickets" element={<TicketsPage />} />
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -25,6 +31,7 @@ export default function TicketsPage() {
     if (id) setEntries(await listItineraryTickets(id));
   }, [itinerary?.id]);
 
+  // First load: who am I -> my group's approved itinerary -> its legs and tickets.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -48,6 +55,8 @@ export default function TicketsPage() {
     return () => { cancelled = true; };
   }, []);
 
+  // While any ticket is still being read on the server (parse_status 'queued'), poll every 2 seconds,
+  // and show "taking longer than usual" after 60 seconds.
   const hasQueued = entries.some((e) => e.ticket.parse_status === 'queued');
   usePolling(refreshTickets, { intervalMs: POLL_MS, enabled: phase === 'ready' && hasQueued });
 
@@ -57,8 +66,10 @@ export default function TicketsPage() {
     return () => clearTimeout(t);
   }, [hasQueued]);
 
+  // Ticket for each leg id, so each row can show its own ticket.
   const byLeg = useMemo(() => new Map(entries.filter((e) => e.ticket.leg_id).map((e) => [e.ticket.leg_id, e])), [entries]);
 
+  // Upload a PDF for one leg, then reload the list (the server starts reading it in the background).
   const handleUpload = async (leg, file) => {
     setUploadingLeg(leg.id);
     setUploadErrors((prev) => ({ ...prev, [leg.id]: '' }));

@@ -1,3 +1,5 @@
+-- Used by: every committee scope check (middleware/accessControl.js, services/scope.js, SQL in controllers).
+
 -- T3 / A3 Figure 4 (C1): GroupAssignment decides which groups a committee member or Fellow sees (A3 D5).
 CREATE TABLE group_assignments (
   id          SERIAL PRIMARY KEY,

@@ -1,3 +1,6 @@
+// FILE: client/src/api/exports.js  (API calls for the Excel travel manifest)
+// Server: server/src/components/c9-manifest/manifest.controller.js. Used by pages/manifest/ManifestPage.jsx.
+
 import { api } from './http.js';
 
 /** from / to: optional YYYY-MM-DD departure dates to include. */

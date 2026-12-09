@@ -1,3 +1,6 @@
+// FILE: client/src/pages/manifest/TravelSummary.jsx  (shown on ManifestPage.jsx)
+// Server: GET /api/v1/travel-summary -> server/src/controllers/travelSummary.js + services/departures.js.
+
 // Head's view of who is away: students per housing block, and departures and returns in time order,
 // with a count per block. Data: GET /travel-summary.
 import { useEffect, useState } from 'react';
@@ -5,6 +8,7 @@ import { getTravelSummary } from '../../api/groups.js';
 import { formatDateTimeIST } from '../../lib/format.js';
 import '../../styles/groups.css';
 
+// A table of time slots (date/time, how many students, which groups, count per housing block).
 function TimeTable({ title, rows, blocks }) {
   return (
     <article className="gp-box">

@@ -1,3 +1,7 @@
+// FILE: c7-notifications/notification.controller.js
+// What it does: HTTP handlers for the bell. req.user comes from loadUser (authController.js).
+// Errors are passed to app.js's error handler with next(err).
+
 // Thin Express handlers for C7 (A3 4.3: controllers check input, call the service, return JSON).
 import { deny } from '../../middleware/accessControl.js';
 import * as service from './notification.service.js';

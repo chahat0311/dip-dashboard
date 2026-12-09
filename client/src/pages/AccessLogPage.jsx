@@ -1,3 +1,6 @@
+// FILE: client/src/pages/AccessLogPage.jsx  (route /access-log, head only)
+// Server: GET /api/v1/access-log[?status=] -> server/src/controllers/accessLog.js (table access_log).
+
 // Access log (US7, C10): the Head of DIP sees every request the server refused (signed out, wrong role,
 // or a page or record outside the user's scope). The server writes these rows; this page only reads them.
 import { useCallback, useEffect, useState } from 'react';
@@ -13,6 +16,7 @@ export default function AccessLogPage() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
 
+  // Reload whenever the status filter changes.
   const load = useCallback(() => api.get(`/access-log${status ? `?status=${status}` : ''}`)
     .then(setRows).catch((e) => setError(e.message)), [status]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);

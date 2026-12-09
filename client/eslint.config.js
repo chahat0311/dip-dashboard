@@ -1,3 +1,5 @@
+// FILE: client/eslint.config.js - lint rules for `npm run lint` (also run in CI). Includes the React hooks rules.
+
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';

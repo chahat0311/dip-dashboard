@@ -1,3 +1,7 @@
+// FILE: client/src/pages/committee/TicketVerificationPage.jsx  (route /committee/tickets, committee + head)
+// Server: GET /api/v1/tickets?status=&group_id=&cursor= (server c4-tickets/ticket.service.js listForReview).
+// The filters live in the URL (?status=&group=) so Home page cards can link straight to a filtered list.
+
 // MEN-08 Committee > Tickets (committee and Head). Route: <Route path="/committee/tickets" element={<TicketVerificationPage />} />
 // Uses GET /tickets (added for this table); the server already limits rows to the caller's assigned groups.
 import { useCallback, useEffect, useState } from 'react';
@@ -24,6 +28,7 @@ export default function TicketVerificationPage() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
 
+  // Load the first page, or append the next page when "Load more" passes the cursor.
   const load = useCallback(async ({ append = false, from = null } = {}) => {
     setLoading(true);
     setError('');

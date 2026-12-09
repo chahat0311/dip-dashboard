@@ -1,3 +1,6 @@
+// FILE: server/test/review.test.js  (run by `npm test`)
+// Tests middleware/accessControl.js: which roles may approve itineraries, and group scope per role.
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requireRole, canAccessGroup } from '../src/middleware/accessControl.js';

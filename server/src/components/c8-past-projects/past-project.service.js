@@ -1,3 +1,7 @@
+// FILE: c8-past-projects/past-project.service.js  (feature: past projects - rules)
+// Called by: past-project.controller.js. Uses past-project.repository.js (SQL), past-project.clean.js
+// (cleaning) and past-project.import.js (spreadsheets). Writes are head-only (checked in the controller).
+
 import { pool } from '../../db/index.js';
 import { HttpError } from '../../lib/httpError.js';
 import { cleanTitle, normalizeGroup, normalizeLink, normalizeYear, titleKey } from './past-project.clean.js';
@@ -7,11 +11,13 @@ import * as repo from './past-project.repository.js';
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export { MAX_UPLOAD_BYTES };
 
+// Shape sent to the client. 23505 (unique year + title) becomes a friendly 409 duplicate error.
 const toDto = (r) => ({ id: r.id, title: r.title, year: r.year_label, group: r.group_label, link_url: r.link_url, theme: r.theme });
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Project not found');
 const duplicate = () => new HttpError(409, 'DUPLICATE_PROJECT', 'A project with this title already exists for that year.', { title: 'Already listed for this year' });
 
 // ---------- reads ----------
+// Offset paging: cursor = how many rows were already shown.
 export async function listProjects({ year, group, theme, sort, limit, cursor }) {
   const take = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const offset = Math.max(Number.parseInt(cursor, 10) || 0, 0);
@@ -27,6 +33,7 @@ export async function listProjects({ year, group, theme, sort, limit, cursor }) 
 export const getFilters = () => repo.filterOptions(pool);
 
 // ---------- single-entry writes (Head) ----------
+// Clean and check a form body. For an edit, `base` holds the current values so missing fields stay as they are.
 function validate(body, base = {}) {
   const errors = {};
   const out = {};
@@ -110,6 +117,7 @@ export async function importProjects({ file, dryRun }) {
     throw new HttpError(422, 'NO_ROWS', 'No usable rows were found in that file.', { issues: parsed.issues.slice(0, 20) });
   }
 
+  // Upsert all rows in one transaction; a dry run rolls it back so the head sees the counts first.
   const client = await pool.connect();
   let counts;
   try {

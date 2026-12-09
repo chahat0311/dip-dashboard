@@ -1,3 +1,10 @@
+// FILE: server/src/services/constraintImpact.js  (feature: travel constraints -> which itineraries they hit)
+// Called by: controllers/constraints.js inside the create / edit / withdraw transaction.
+// DB tables: reads constraints, itineraries, itinerary_legs, itinerary_stays, roster_entries, roles,
+//            group_assignments, users; writes auto_check_results, itineraries.auto_check_status,
+//            constraint_impacts, constraint_notifications, notifications (the bell in the app).
+// Re-uses the same rules as the itinerary auto-check (autoCheck.js).
+
 import { autoCheck } from '../autoCheck.js';
 
 // Call before changing constraints, in the same transaction. Navreet locks
@@ -6,6 +13,7 @@ export async function lockGroups(tx) {
   await tx.query('SELECT id FROM groups ORDER BY id FOR UPDATE');
 }
 
+// Which legs does this one constraint fail? (empty when the constraint is missing or not active)
 function failuresFor(legs, constraint) {
   if (!constraint || constraint.status !== 'active') return [];
   return autoCheck(legs, { constraints: [constraint] })
@@ -24,6 +32,10 @@ export function impactOf(legs, before, after) {
 }
 
 // Run inside Tamanna's create/edit/withdraw transaction, after saving the change log.
+// Steps for every live itinerary (Pending review / Approved):
+//   1. re-run all auto-check rules against the current active constraints and replace stored results;
+//   2. record whether this particular change affects it (constraint_impacts);
+//   3. notify the group's rep and assigned committee member(s).
 export async function recheckConstraint(tx, { before, after, changeId }) {
   const { rows: constraints } = await tx.query(`SELECT id, state, city,
     start_date::text AS start_date, end_date::text AS end_date, reason, status

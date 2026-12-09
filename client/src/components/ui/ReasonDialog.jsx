@@ -1,3 +1,5 @@
+// FILE: client/src/components/ui/ReasonDialog.jsx - used by ItineraryPage.jsx and GroupDetailPage.jsx.
+
 // Small pop-up that asks for a reason, e.g. "Request to edit" or "Request changes".
 // onSubmit(reason) returns a promise; an error message from it is shown in the pop-up.
 import { useState } from 'react';

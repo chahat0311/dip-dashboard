@@ -1,3 +1,6 @@
+// FILE: client/src/pages/groups/GroupsPage.jsx  (route /groups, committee + head)
+// Server: GET /groups (controllers/groups.js summary per group) and GET /trip-mode (controllers/geotags.js).
+
 // Committee and Head: one card per group they can see, with filter tabs (?show=...).
 // The card opens the group's page; each tag on a card opens the page for that tag.
 import { useEffect, useState } from 'react';
@@ -20,6 +23,7 @@ export default function GroupsPage() {
     getTripMode().then(setTrip).catch(() => {});
   }, []);
 
+  // Apply the chosen filter tab (definitions in groupLabels.js).
   const [, , test] = GROUP_FILTERS.find(([key]) => key === show) || GROUP_FILTERS[0];
   const shown = groups?.filter(test);
   const stop = (e) => e.stopPropagation(); // a tag opens its own page, not the card's

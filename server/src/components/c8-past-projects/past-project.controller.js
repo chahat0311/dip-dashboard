@@ -1,3 +1,14 @@
+// FILE: c8-past-projects/past-project.controller.js  (feature: past projects - HTTP routes)
+// Mounted at /api/v1 via routes/pastProjects.js. Client: client/src/api/pastProjects.js used by
+// client/src/pages/past-projects/PastProjectsPage.jsx, ProjectDialog.jsx and ImportPanel.jsx.
+// Routes:
+//   GET    /past-projects           list with filters (year, group, theme), sort and paging
+//   GET    /past-projects/filters   values for the filter dropdowns
+//   POST   /past-projects/import    head uploads .xlsx/.csv (?dry_run=true = preview counts only)
+//   POST   /past-projects           head adds one project
+//   PATCH  /past-projects/:id       head edits one
+//   DELETE /past-projects/:id       head deletes one
+
 // Mount:  app.use('/api/v1', pastProjectRoutes);   (after your session + CSRF middleware)
 // Read: every signed-in role. Write (add, edit, delete, import): head only (A3 5.4).
 import express from 'express';
@@ -10,6 +21,7 @@ const router = express.Router();
 const READERS = requireRole('rep', 'committee', 'head');
 const WRITERS = requireRole('head');
 
+// Uploaded spreadsheet kept in memory (max 5 MB, one file); upload errors become JSON errors.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: service.MAX_UPLOAD_BYTES, files: 1 } });
 const singleFile = (req, res, next) =>
   upload.single('file')(req, res, (err) => {

@@ -1,3 +1,5 @@
+-- Used by: itineraryController.js + autoCheck.js (stays) and controllers/dailyPlan.js (plan days/tasks).
+
 -- Itinerary part 2: where the group stays (checked against the travel legs).
 CREATE TABLE IF NOT EXISTS itinerary_stays (
   id             SERIAL PRIMARY KEY,

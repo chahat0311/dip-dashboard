@@ -1,3 +1,6 @@
+// FILE: client/src/pages/past-projects/ProjectDialog.jsx  (head: add or edit one past project)
+// Server: POST /past-projects or PATCH /past-projects/:id (c8-past-projects); 422 field errors are shown per field.
+
 import { useEffect, useRef, useState } from 'react';
 import { createProject, updateProject } from '../../api/pastProjects.js';
 
@@ -16,6 +19,7 @@ export default function ProjectDialog({ project, focus, years, groups, onClose, 
   const titleField = useRef(null);
   const linkField = useRef(null);
 
+  // Put the cursor in the right field when the dialog opens.
   useEffect(() => { (focus === 'link' ? linkField : titleField).current?.focus(); }, [focus]);
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();

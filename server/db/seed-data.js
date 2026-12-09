@@ -1,3 +1,6 @@
+// FILE: server/db/seed-data.js  (test data definition)
+// Used by: scripts/seed.js (writes it to the database) and test/seed-data.test.js (checks it).
+
 // Test data for local work and the staging database. Pure data, no DB access,
 // so the unit test can check it without Postgres.
 // Emails use the reserved .test domain so no real person is ever emailed.
@@ -54,6 +57,7 @@ export const BLOCKS = ['Block A', 'Block B', 'Block C', 'Block D', 'Block E', 'B
 
 const pad = (n) => String(n).padStart(2, '0');
 
+// Build every seed list from the constants above. Group codes are G01..G24.
 export function buildSeed(year = 2027) {
   const groups = PLACES.slice(0, GROUP_COUNT).map(([state, city], i) => ({
     code: `G${pad(i + 1)}`,
@@ -64,6 +68,7 @@ export function buildSeed(year = 2027) {
     city,
   }));
 
+  // Sign-in accounts: one head, 4 committee members, and one rep per group (added below).
   const users = [
     { email: 'head@dip.example.test', name: 'Head of DIP', role: 'head', group: null },
   ];

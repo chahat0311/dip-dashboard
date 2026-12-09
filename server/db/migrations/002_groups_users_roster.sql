@@ -1,3 +1,5 @@
+-- Used by: sign-in (authController.js checks roster_entries, then upserts users) and every group page.
+
 -- T3 / A3 Figure 4 (C1): Group, User, RosterEntry.
 CREATE TABLE groups (
   id             SERIAL PRIMARY KEY,

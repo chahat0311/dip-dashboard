@@ -1,8 +1,15 @@
+// FILE: c4-tickets/ticket.validation.js  (feature: ticket cross-check rules, no database)
+// Used by: ticket.service.js (runChecks). Tested in ticket.validation.test.js and test/navreet.test.js.
+// Rule codes stored in ticket_checks.rule_code:
+//   LEG_MATCH, TRAIN_NO_MATCH, DATE_MATCH, TIME_MATCH, FROM_STATION_MATCH, TO_STATION_MATCH,
+//   CONNECTION_ORDER, LAYOVER_MIN (and MANUAL_FLAG, written by the committee, not here).
+
 // S5.2 cross-check rules. Pure functions (no I/O) so they can be unit-tested with plain objects.
 // Inputs: the ticket's confirmed fields, the approved itinerary's legs, and min_transit_minutes (C6).
 // Output: one row per check - {rule_code, field, expected, found, flag_level: 'ok' | 'red'}.
 import { istDate, istTime } from '../../lib/ist.js';
 
+// Normalise a station name: upper case, no punctuation, drop words like JN / JUNCTION / STATION.
 const cleanName = (s) =>
   String(s ?? '')
     .toUpperCase()
@@ -11,6 +18,7 @@ const cleanName = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// Split "PUNE JN (PUNE)" into a cleaned name plus any station codes in brackets.
 function stationKeys(raw) {
   const text = String(raw ?? '');
   const codes = [...text.matchAll(/\(([^)]*)\)/g)].map((m) => cleanName(m[1])).filter(Boolean);
@@ -28,12 +36,14 @@ export function stationsMatch(a, b) {
   return left.some((x) => right.includes(x));
 }
 
+// Ticket date + time (entered in IST) -> a real Date.
 export function fieldsToDate(fields) {
   if (!fields?.date || !fields?.time) return null;
   const d = new Date(`${fields.date}T${fields.time}:00+05:30`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+// One check row; flag_level 'ok' or 'red'.
 const row = (rule_code, field, expected, found, ok) => ({
   rule_code,
   field,
@@ -42,6 +52,8 @@ const row = (rule_code, field, expected, found, ok) => ({
   flag_level: ok ? 'ok' : 'red',
 });
 
+// Which leg is this ticket for? The chosen leg if given, else the leg with the same train number
+// (and the same date when the train appears more than once).
 function pickLeg(fields, legs, legId) {
   if (legId) return legs.find((l) => l.id === legId) ?? null;
   const sameTrain = legs.filter((l) => l.train_no && fields.train_no && String(l.train_no) === String(fields.train_no));
@@ -51,6 +63,7 @@ function pickLeg(fields, legs, legId) {
 
 const place = (leg, side) => leg[`${side}_station`] || leg[`${side}_city`] || '';
 
+// Layover checks between two legs: arrive before the next departure, with at least minMinutes in between.
 function connection(field, arriveAt, departAt, minMinutes) {
   const gap = Math.round((new Date(departAt) - new Date(arriveAt)) / 60000);
   const orderOk = gap >= 0;
@@ -94,6 +107,7 @@ export function evaluateTicket({ fields, legId, legs, minTransitMinutes, sibling
     };
   }
 
+  // Compare every ticket field with the leg.
   const checks = [];
   if (leg.train_no) {
     checks.push(
@@ -118,6 +132,7 @@ export function evaluateTicket({ fields, legId, legs, minTransitMinutes, sibling
       checks.unshift(row('LEG_MATCH', 'leg', describe(leg, idx + 1), `This looks like the ticket for ${describe(legs[other], other + 1)}`, false));
     }
   }
+  // Layovers: with the previous leg (using this ticket's time) and the next leg (using its ticket's time if known).
   const prev = legs[idx - 1];
   const next = legs[idx + 1];
   if (prev) {

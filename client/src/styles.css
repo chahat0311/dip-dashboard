@@ -1,3 +1,6 @@
+/* FILE: client/src/styles.css
+   Global styles for the whole app (top bar, cards, buttons, forms, itinerary form). Loaded by main.jsx. */
+
 /* DIP Dashboard. Colours come from the FLAME University logo: navy, with gold and orange as the only accents.
    Every other stylesheet uses these variables, so there is one palette across the app. */
 :root {

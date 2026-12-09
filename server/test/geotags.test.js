@@ -1,3 +1,5 @@
+// FILE: server/test/geotags.test.js  (run by `npm test`) - tests controllers/geotags.js validation.
+
 // Geotag rules: a photo must have a real location and a time that is not in the future or too old,
 // and "today" is counted in India time.
 import { test } from 'node:test';

@@ -1,4 +1,8 @@
+// FILE: client/src/lib/notificationFormat.js
+// Used by: components/notifications/NotificationBell.jsx and NotificationItem.jsx. Tested in client/test/notifications.test.js.
+
 // Display helpers for in-app notifications. Pure functions so they are easy to unit test.
+// Titles for each notification `kind` the server writes (tickets, itinerary decisions, constraints, trip mode).
 const KIND_LABELS = {
   itinerary_approved: 'Itinerary approved',
   itinerary_changes_requested: 'Changes requested',

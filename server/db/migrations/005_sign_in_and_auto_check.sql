@@ -1,3 +1,6 @@
+-- Used by: authController.js (sessions), middleware/accessControl.js + controllers/accessLog.js (access_log),
+-- itineraryController.js (auto_check_results).
+
 -- S7.1 and S4.2 (Navreet): sign-in sessions, the access log, and auto-check results.
 
 -- S7.1: sign-in sessions and the access log (A3 C1, C10).

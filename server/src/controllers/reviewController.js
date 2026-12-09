@@ -1,6 +1,17 @@
+// FILE: server/src/controllers/reviewController.js  (feature: committee reviews itineraries)
+// Who: committee (assigned groups only) and head (all groups).
+// Client: client/src/api/groups.js (decide) used by pages/groups/GroupDetailPage.jsx.
+// DB tables: itineraries, groups, group_assignments (scope), review_comments, admin_action_log.
+// Routes:
+//   GET  /review-queue               latest itineraries waiting for a decision (auto-check passed)
+//   POST /itineraries/:id/comments   add a comment without deciding
+//   POST /itineraries/:id/decision   { decision: 'approve' | 'request_changes', body }
+// After approval the rep can upload tickets (c4-tickets) and the itinerary appears in the manifest.
+
 import express from 'express';
 import { requireRole, deny } from '../middleware/accessControl.js';
 
+// Returns [status, code, message] when a decision is not allowed, or null when it is.
 function decisionError(itinerary, decision, body, isLatest) {
   if (!['approve', 'request_changes'].includes(decision)) return [422, 'INVALID_DECISION', 'Choose approve or request_changes'];
   if (decision === 'request_changes' && (typeof body !== 'string' || !body.trim())) return [422, 'COMMENT_REQUIRED', 'A comment is required'];
@@ -14,10 +25,12 @@ export function createReviewRouter(db) {
   const reviewers = requireRole('committee', 'head');
   const approvers = requireRole('committee', 'head');
   const validId = value => /^\d+$/.test(String(value));
+  // SQL fragment reused below: head sees everything, committee only groups in group_assignments.
   const scope = `($2::boolean OR i.group_id IN
     (SELECT group_id FROM group_assignments WHERE user_id = $3))`;
   const scopeParams = (id, user) => [id, user.role === 'head', user.id];
 
+  // Keyset paging by itinerary id: fetch limit + 1 rows to know if there is another page.
   router.get('/review-queue', reviewers, async (req, res, next) => {
     try {
       const { group_id, cursor, limit = 50 } = req.query;
@@ -38,6 +51,7 @@ export function createReviewRouter(db) {
     } catch (err) { next(err); }
   });
 
+  // The INSERT ... SELECT only inserts when the itinerary is in the caller's scope (else 404).
   router.post('/itineraries/:id/comments', reviewers, async (req, res, next) => {
     try {
       if (!validId(req.params.id)) return deny(res, 404, 'NOT_FOUND', 'Itinerary not found');
@@ -51,6 +65,8 @@ export function createReviewRouter(db) {
     } catch (err) { next(err); }
   });
 
+  // Decision runs in one transaction: lock the itinerary, validate, update status, save the comment,
+  // write an audit row.
   router.post('/itineraries/:id/decision', approvers, async (req, res, next) => {
     if (!validId(req.params.id)) return deny(res, 404, 'NOT_FOUND', 'Itinerary not found');
     let tx;
@@ -70,6 +86,7 @@ export function createReviewRouter(db) {
         await tx.query('ROLLBACK');
         return deny(res, ...error);
       }
+      // The UPDATE repeats the state checks, so a change made by someone else in between gives 409.
       const status = decision === 'approve' ? 'Approved' : 'Changes requested';
       const updated = await tx.query(`UPDATE itineraries i SET status = $2, approved_by = $3,
         approved_at = CASE WHEN $2 = 'Approved' THEN now() ELSE NULL END

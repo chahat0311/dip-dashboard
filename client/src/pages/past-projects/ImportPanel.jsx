@@ -1,8 +1,14 @@
+// FILE: client/src/pages/past-projects/ImportPanel.jsx  (head: import past projects from a spreadsheet)
+// Shown on PastProjectsPage.jsx. Server: POST /past-projects/import[?dry_run=true]
+// (server/src/components/c8-past-projects/past-project.import.js + service.js).
+// Two steps: choosing a file runs a dry run (preview counts, nothing saved); "Import" runs it for real.
+
 import { useRef, useState } from 'react';
 import { importProjects } from '../../api/pastProjects.js';
 
 const TEMPLATE = 'Project Name,Year,Group,Link\n';
 
+// Download an empty CSV with the expected column headers.
 function downloadTemplate() {
   const url = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' }));
   const a = document.createElement('a');

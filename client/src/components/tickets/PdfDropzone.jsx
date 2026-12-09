@@ -1,3 +1,6 @@
+// FILE: client/src/components/tickets/PdfDropzone.jsx  (used by LegTicketRow.jsx)
+// Drag-and-drop or file picker for one PDF; quick type/size check in the browser, then onFile(file).
+
 import { useRef, useState } from 'react';
 
 const MAX_BYTES = 10 * 1024 * 1024;

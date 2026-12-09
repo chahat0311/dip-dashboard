@@ -1,3 +1,6 @@
+// FILE: client/src/components/itinerary/DailyPlan.jsx  (Daily plan tab of ItineraryPage.jsx; read-only on GroupDetailPage.jsx)
+// Server: GET and PUT /groups/:gid/daily-plan (server/src/controllers/dailyPlan.js). PUT replaces the whole plan.
+
 // Itinerary part 3: the day-by-day plan. Each day has a date and a title; each task has a time, what it is,
 // where, a map link and how the group gets there. Not checked or approved: the rep saves it whenever it changes.
 // readOnly shows the same plan to the committee and head.
@@ -24,10 +27,12 @@ export default function DailyPlan({ groupId, readOnly = false }) {
     .catch((e) => setError(e.message)), [groupId]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
+  // Edit helpers: change one day, change one task inside a day, add the next calendar day.
   const setDay = (i, patch) => setDays((ds) => ds.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const setTask = (i, k, patch) => setDay(i, { tasks: days[i].tasks.map((t, j) => (j === k ? { ...t, ...patch } : t)) });
   const addDay = () => setDays((ds) => [...ds, { date: nextDay(ds.at(-1)?.date), title: '', tasks: [emptyTask()] }]);
 
+  // Merge days read from a PDF (PdfReadButton, kind "daily") into the plan.
   function fromPdf({ days: read }) {
     const add = read.filter((d) => d.tasks.length || d.date).map((d) => ({
       date: d.date || '', title: d.title || '',

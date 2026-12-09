@@ -1,5 +1,10 @@
+// FILE: client/src/api/pastProjects.js  (API calls for the Past projects archive)
+// Server: server/src/components/c8-past-projects/past-project.controller.js.
+// Used by: pages/past-projects/PastProjectsPage.jsx, ProjectDialog.jsx, ImportPanel.jsx.
+
 import { api } from './http.js';
 
+// Build the query string from the chosen filters, sort and page cursor.
 export function listProjects({ year, group, theme, sort, cursor, limit = 50 } = {}) {
   const qs = new URLSearchParams({ limit: String(limit) });
   if (year) qs.set('year', year);

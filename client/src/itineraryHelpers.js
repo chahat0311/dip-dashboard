@@ -1,3 +1,7 @@
+// FILE: client/src/itineraryHelpers.js  (non-React helpers for the Itinerary page and the login page)
+// Used by: ItineraryPage.jsx, components/itinerary/*, LoginPage.jsx (error texts). Tested in client/test/navreet.test.js.
+// Mirrors the server's rules in server/src/itineraryController.js and server/src/autoCheck.js.
+
 // S4.1 / S7.1 helpers for the website, kept out of React so they are easy to test.
 // Times are entered and shown in India Standard Time (UTC+05:30), whatever the laptop's zone.
 
@@ -60,6 +64,7 @@ export function stateForCity(city) {
 }
 
 /** "PUNE JN (PUNE)" -> { state: 'Maharashtra', city: 'Pune' }; null when the station is not a city we know. */
+// Clean the station name, try the special station->city list first, then any known city name it starts with.
 export function placeForStation(station) {
   const name = String(station ?? '').toUpperCase().replace(/\([^)]*\)/g, ' ').replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!name) return null;
@@ -111,6 +116,7 @@ export function isoToLocal(value) {
   return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 16);
 }
 
+// Form values -> the JSON body POST /groups/:gid/itineraries expects (trimmed, times in IST ISO format).
 export function toPayload(legs) {
   return legs.map((leg) => ({
     from_state: leg.from_state.trim(),
@@ -167,6 +173,7 @@ export function formatWhen(value) {
   return `${DATE_FMT.format(d)} ${TIME_FMT.format(d)}`;
 }
 
+// Titles for the auto-check rule codes stored in auto_check_results (server autoCheck.js).
 export const RULE_LABELS = {
   mandatory_fields: 'Mandatory fields',
   future_dates: 'Dates in the future',
@@ -176,6 +183,7 @@ export const RULE_LABELS = {
   stays: 'Stays match travel',
 };
 
+// Text for each ?reason= the server's Google callback can send to /account-error.
 export const ACCOUNT_ERRORS = {
   not_on_roster: 'This Google account is not on the DIP roster. Sign in with your FLAME account, or ask the DIP office to add you.',
   email_not_verified: 'Google has not verified this email address, so it cannot be used to sign in.',

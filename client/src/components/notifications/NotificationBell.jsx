@@ -1,3 +1,7 @@
+// FILE: client/src/components/notifications/NotificationBell.jsx
+// Data: hooks/useNotifications.js -> api/notifications.js -> server c7-notifications. Polls every 30 s.
+// Shown in the top bar by App.jsx.
+
 // N1 / REP-14: bell icon with unread badge for the shared header (rep, committee and head).
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';

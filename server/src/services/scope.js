@@ -1,3 +1,7 @@
+// FILE: server/src/services/scope.js
+// What it does: decides which groups a user may see, using role + group_assignments (never trusting the client).
+// Used by: tickets (c4), manifest (c9), geotags, travel summary and other controllers.
+
 // Group scope (A3 1.3, D4/D5): visibility comes from role + GroupAssignment, never from the client.
 // Assumes req.user = { id, role: 'rep'|'committee'|'head', group_id } from your C10 middleware,
 // and a group_assignments(group_id, user_id) table.
@@ -5,6 +9,7 @@ import { pool } from '../db/index.js';
 
 const groupOf = (u) => u.group_id ?? u.groupId;
 
+// head -> all groups; rep -> own group; committee -> groups in group_assignments.
 export async function canAccessGroup(user, groupId, db = pool) {
   switch (user.role) {
     case 'head':

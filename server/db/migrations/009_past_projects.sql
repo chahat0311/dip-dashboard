@@ -1,3 +1,5 @@
+-- Used by: components/c8-past-projects and scripts/seed-past-projects.js.
+
 -- C8 Past Projects (US3): title, year, group, optional link to a site with more data.
 -- Applied by `npm run migrate` (the runner wraps each file in a transaction).
 

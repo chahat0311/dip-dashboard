@@ -1,3 +1,8 @@
+// FILE: client/src/components/geotag/TripPanel.jsx  (shown on the rep Home page)
+// Server calls (api/groups.js): GET /trip-mode, GET+POST /groups/:gid/geotags (controllers/geotags.js),
+// POST /groups/:gid/checkins and POST /groups/:gid/delays (controllers/tracking.js).
+// Uses: GeotagCamera.jsx (camera), stamp.js (stamping), exifr library (GPS/time from an uploaded photo).
+
 // Rep's "During the trip" panel (US1). Only while the Head has trip mode on:
 //   - 3 geotagged photos a day: take one with the camera (coordinates and time stamped on it) or upload one
 //     (its own GPS and time are read from the photo when it has them, otherwise the phone's location now);
@@ -31,6 +36,7 @@ export default function TripPanel({ group, onChange }) {
   const file = useRef(null);
   const label = `${group.code} · ${group.title}`;
 
+  // Read trip mode; when it is on, also load today's geotags so "n of 3" can be shown.
   const load = useCallback(async () => {
     const mode = await getTripMode();
     setTrip(mode);
@@ -38,6 +44,7 @@ export default function TripPanel({ group, onChange }) {
   }, [group.id]);
   useEffect(() => { void Promise.resolve().then(load).catch((e) => setError(e.message)); }, [load]);
 
+  // Shared wrapper for every action: busy flag, success message, error message, reload.
   async function run(action, message) {
     setBusy(true);
     setError('');
@@ -54,6 +61,7 @@ export default function TripPanel({ group, onChange }) {
     }
   }
 
+  // Photo from the camera: upload it.
   const sendPhoto = async (blob, info) => {
     await uploadGeotag(group.id, blob, info);
     setCamera(false);
@@ -75,6 +83,7 @@ export default function TripPanel({ group, onChange }) {
     if (!fromPhoto) setError('That photo had no location saved in it, so your phone\'s location now was used.');
   }, 'Photo uploaded as a geotag.');
 
+  // Check-in: take the phone's current position and post it with the chosen kind of stop.
   const sendCheckin = (e) => {
     e.preventDefault();
     run(async () => {

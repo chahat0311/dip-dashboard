@@ -1,7 +1,11 @@
+// FILE: client/src/components/geotag/stamp.js
+// Used by: GeotagCamera.jsx and TripPanel.jsx. Browser only (canvas + geolocation), no server calls.
+
 // Draws a photo (camera frame or uploaded image) onto a canvas and stamps a bar along the bottom with the
 // coordinates, accuracy, time (India) and group, then returns a JPEG. Every geotag looks the same this way.
 const MAX_WIDTH = 1600;
 
+// The text lines printed on the photo.
 export function stampText({ lat, lon, accuracy, when, label }) {
   const time = new Date(when).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
   return [
@@ -11,6 +15,7 @@ export function stampText({ lat, lon, accuracy, when, label }) {
   ].filter(Boolean);
 }
 
+// Scale down to at most 1600 px wide, draw the image, draw a dark bar with the text, export as JPEG.
 export function stampToJpeg(source, width, height, info) {
   const scale = Math.min(1, MAX_WIDTH / width);
   const w = Math.round(width * scale);

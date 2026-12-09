@@ -1,3 +1,8 @@
+// FILE: client/src/LoginPage.jsx  (feature: sign-in screen and the "account error" screen)
+// Shown by App.jsx when nobody is signed in, or at /account-error after a refused Google sign-in.
+// Server: authController.js - GET /auth/config (which buttons to show), GET /auth/google/start (Google),
+// POST /auth/dev-login (email login on local/demo sites). After success, App.jsx reloads /me.
+
 // S7.1: the Login page (A2 Figure 2) and the Account error page (A2 Figure 15).
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
@@ -18,10 +23,12 @@ export function LoginPage({ expired, onSignedIn }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Ask the server which sign-in options exist; if it does not answer, say the server is unreachable.
   useEffect(() => {
     api.authConfig().then(setConfig).catch(() => setConfig({ google: false, devLogin: false, unreachable: true }));
   }, []);
 
+  // Email login (local testing or the demo site): sign in, then let App.jsx load the user.
   async function devSignIn(e, as = email) {
     e.preventDefault();
     setBusy(true);

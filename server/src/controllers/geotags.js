@@ -1,3 +1,9 @@
+// FILE: server/src/controllers/geotags.js  (feature: trip mode + geotagged photos)
+// DB tables: settings (key 'trip_mode'), checkins (a geotag = a check-in with photo_key), users,
+//            roster_entries + roles (to notify reps), notifications, admin_action_log.
+// Storage: photos saved via services/storage.js as photos/<uuid>.jpg, shown through signed URLs.
+// Client: client/src/components/geotag/* (TripModeSwitch, TripPanel, GeotagCamera, GeotagGallery).
+
 // Trip mode and geotags (US1, S1.1 / S1.3).
 //   GET  /api/v1/trip-mode                 any signed-in user: { on, changed_at }
 //   PUT  /api/v1/trip-mode                 head: { on } switches trip mode for every group
@@ -17,12 +23,14 @@ const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } }).single('photo');
 export const todayIST = (now = new Date()) => new Date(now.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
+// Read the trip-mode switch from the settings table.
 export async function tripMode(db) {
   const { rows: [row] } = await db.query(`SELECT value, updated_at FROM settings WHERE key = 'trip_mode'`);
   return { on: row?.value?.on === true, changed_at: row?.updated_at ?? null };
 }
 
 /** Checks a geotag's fields; returns { geotag } or { error }. */
+// Validate the location and time sent with a photo (must be from the last 48 hours, not the future).
 export function cleanGeotag(body, now = new Date()) {
   const lat = Number(body.lat);
   const lon = Number(body.lon);
@@ -49,6 +57,7 @@ export function createGeotagRouter(pool) {
     res.json({ ...(await tripMode(pool)), geotags_per_day: GEOTAGS_PER_DAY });
   });
 
+  // Head switches trip mode: save the setting, audit it and notify every active rep, in one transaction.
   router.put('/trip-mode', requireRole('head'), async (req, res) => {
     if (typeof req.body?.on !== 'boolean') return deny(res, 422, 'validation', 'Send { "on": true } or { "on": false }.');
     const on = req.body.on;
@@ -78,6 +87,8 @@ export function createGeotagRouter(pool) {
     res.json({ ...(await tripMode(pool)), geotags_per_day: GEOTAGS_PER_DAY });
   });
 
+  // Rep posts a photo: scope check, trip mode must be on, file must be a JPEG (starts FF D8 FF),
+  // then save the photo and a check-in row, and return how many geotags the group has today.
   router.post('/groups/:gid/geotags', requireRole('rep'), (req, res, next) => upload(req, res, (err) => {
     if (err) return deny(res, 422, 'validation', 'Upload one photo of up to 8 MB.');
     next();
@@ -103,6 +114,7 @@ export function createGeotagRouter(pool) {
     res.status(201).json({ geotag: { ...row, photo_url: await signedUrl(key, { ttlSeconds: 3600 }) }, today: n, per_day: GEOTAGS_PER_DAY });
   });
 
+  // One day's geotags (IST date, default today), each with a 1-hour signed photo link.
   router.get('/groups/:gid/geotags', requireRole('rep', 'committee', 'head'), async (req, res) => {
     const gid = Number(req.params.gid);
     if (!Number.isInteger(gid) || !(await canAccessGroup(pool, req.user, gid))) return deny(res, 404, 'not_found', 'Group not found');

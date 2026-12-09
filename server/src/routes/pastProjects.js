@@ -1,3 +1,7 @@
+// FILE: server/src/routes/pastProjects.js
+// What it does: re-exports the past-projects router so app.js can mount it under /api/v1.
+// Real code: components/c8-past-projects/past-project.controller.js.
+
 // Mount point for the feature.
 import pastProjectRoutes from '../components/c8-past-projects/past-project.controller.js';
 export default pastProjectRoutes;

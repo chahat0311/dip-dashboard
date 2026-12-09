@@ -1,3 +1,5 @@
+-- Used by: controllers/constraints.js (constraints, change log) and controllers/tracking.js (checkins, delay_reports).
+
 -- S6.1 (C6 Constraints) and S1.1 / S1.2 (C5 Tracking) (Tamanna).
 -- admin_action_log and delay_reports may already exist (migrations 006 and 007 create the same tables).
 

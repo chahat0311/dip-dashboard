@@ -1,3 +1,6 @@
+/* FILE: client/src/styles/past-projects.css
+   Past projects page, filters, dialog and import panel. */
+
 /* Past projects. Plain CSS, tokens prefixed --pp- so it never collides with other styles. */
 :root {
   /* mapped onto the FLAME palette in styles.css */

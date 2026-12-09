@@ -1,3 +1,6 @@
+// FILE: client/src/pages/rep/TicketsHomeCard.jsx
+// Note: not imported by any page at the moment (the rep Home page shows ticket info itself). Kept for reuse.
+
 // REP-02 Tickets card. `itineraryStatus` and `ticketSummary` come from GET /home/rep (HomeController, C12).
 // ticketSummary: { total, uploaded, flagged } - optional.
 import { Link } from 'react-router-dom';

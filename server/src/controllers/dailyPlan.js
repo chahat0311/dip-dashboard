@@ -1,3 +1,7 @@
+// FILE: server/src/controllers/dailyPlan.js  (feature: day-by-day plan of a group's trip)
+// DB tables: group_plan_days (one row per day), group_plan_tasks (tasks of a day, in order).
+// Client: client/src/components/itinerary/DailyPlan.jsx on the Itinerary page.
+
 // Itinerary part 3: the group's day-by-day plan. The rep keeps it up to date; it is not checked or approved.
 //   GET /api/v1/groups/:gid/daily-plan   the group's rep, its committee member, the head
 //   PUT /api/v1/groups/:gid/daily-plan   the group's rep: replaces the whole plan { days: [{ date, title, tasks: [...] }] }
@@ -11,6 +15,8 @@ const LINK = /^https?:\/\/\S+$/i;
 const str = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
 /** Cleans the plan; returns { days } or { error } naming the first problem. */
+// Validate the whole plan: dates unique and valid, max 60 days / 30 tasks per day,
+// optional time HH:mm, https link and a known transport mode. Days are returned sorted by date.
 export function cleanPlan(body) {
   const days = Array.isArray(body?.days) ? body.days : null;
   if (!days || days.length > 60) return { error: 'Send a list of at most 60 days.' };
@@ -40,6 +46,7 @@ export function cleanPlan(body) {
   return { days: out.sort((a, b) => (a.date < b.date ? -1 : 1)) };
 }
 
+// Read the plan back: one row per day with its tasks gathered into a JSON array by json_agg.
 async function readPlan(db, groupId) {
   const { rows } = await db.query(
     `SELECT d.id, d.day_date::text AS date, d.title,
@@ -60,6 +67,7 @@ export function createDailyPlanRouter(pool) {
     res.json({ days: await readPlan(pool, gid) });
   });
 
+  // Save = delete the old plan and insert the new one in a single transaction.
   router.put('/groups/:gid/daily-plan', requireRole('rep'), async (req, res) => {
     const gid = Number(req.params.gid);
     if (!Number.isInteger(gid) || !(await canAccessGroup(pool, req.user, gid))) return deny(res, 404, 'not_found', 'Group not found');

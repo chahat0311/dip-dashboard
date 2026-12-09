@@ -1,3 +1,5 @@
+-- Used by: itineraryController.js (write/read), reviewController.js (decide), tickets, manifest, groups.
+
 -- T3 / A3 Figure 4 (C2): Itinerary and ItineraryLeg.
 -- A new version supersedes the old one; a version is never edited in place (A3 4.1 model rules).
 CREATE TABLE itineraries (

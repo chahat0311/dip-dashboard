@@ -1,3 +1,6 @@
+// FILE: server/test/health.test.js  (run by `npm test`)
+// Tests GET /health in app.js with a fake pool: 200 when the database answers, 503 when it does not.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';

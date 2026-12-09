@@ -1,3 +1,7 @@
+// FILE: c7-notifications/notification.service.js  (rules for notifications)
+// Called by: notification.controller.js (the bell's routes) and by other features that send notices
+// (c4-tickets/c4.deps.js, controllers/editRequests.js, controllers/reviewController.js, ...).
+
 // C7 Notifications: business rules. Other components import createNotification / notifyGroupReps from here.
 import * as repo from './notification.repository.js';
 
@@ -5,6 +9,7 @@ export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 100;
 export const MAX_BODY_LENGTH = 500;
 
+// Validate and tidy a notice before saving: kind and body required, body cut to 500 characters.
 function clean({ kind, subjectType = null, subjectId = null, body }) {
   if (typeof kind !== 'string' || !kind.trim()) throw new TypeError('notification kind is required');
   if (typeof body !== 'string' || !body.trim()) throw new TypeError('notification body is required');
@@ -34,12 +39,14 @@ export async function notifyGroupReps(db, groupId, fields) {
   return repo.insertForGroupReps(db, Number(groupId), clean(fields));
 }
 
+// ?limit= from the URL: default 50, at most 100.
 function parseLimit(raw) {
   if (raw == null || raw === '') return DEFAULT_LIMIT;
   const n = Number(raw);
   return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_LIMIT) : DEFAULT_LIMIT;
 }
 
+// List + unread count, fetched in parallel.
 export async function listMine(db, user, { limit } = {}) {
   const [items, unreadCount] = await Promise.all([
     repo.listForUser(db, user.id, parseLimit(limit)),

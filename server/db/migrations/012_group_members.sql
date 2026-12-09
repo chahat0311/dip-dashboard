@@ -1,3 +1,5 @@
+-- Used by: controllers/groups.js (member lists), services/departures.js (travel manifest), scripts/seed.js.
+
 -- Students in each group, shown on the Groups pages. Members do not sign in; the rep is also on the roster.
 CREATE TABLE IF NOT EXISTS group_members (
   id        SERIAL PRIMARY KEY,

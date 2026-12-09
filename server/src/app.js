@@ -1,3 +1,17 @@
+// FILE: server/src/app.js
+// What it does: builds the Express application: middleware, every feature router, 404 and error handling.
+// Called by: index.js (real server) and the tests (with fake repos / clock).
+// Request flow for /api/v1/...:
+//   CORS + JSON body -> signed file links -> access-denial logging -> loadUser (session cookie -> req.user)
+//   -> feature routers (each checks role and group scope itself) -> 404 -> error handler.
+// Where each feature lives:
+//   auth/sign-in ............ authController.js           itineraries ........ itineraryController.js
+//   committee review ........ controllers/reviewController.js
+//   tickets + manifest ...... routes/sprint5b.js -> components/c4-tickets, components/c9-manifest
+//   constraints ............. controllers/constraints.js  tracking ........... controllers/tracking.js
+//   notifications ........... components/c7-notifications  past projects ...... components/c8-past-projects
+//   groups/home, edit requests, daily plan, PDF read, travel summary, geotags, access log -> controllers/*.js
+
 import express from 'express';
 import cors from 'cors';
 import { authRoutes, createAuthRepos, createGoogleClient, loadConfig, loadUser } from './authController.js';
@@ -31,6 +45,7 @@ export function createApp({
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for req.ip and secure cookies
 
   // credentials: true lets the browser send the session cookie from the React app.
+  // Global middleware: allow the React site (config.corsOrigins) to call us with cookies, and parse JSON bodies up to 100 KB.
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
 
@@ -53,6 +68,7 @@ export function createApp({
 
   // A3: every API route is versioned under /api/v1. /health stays at the root for Render's health check.
   // Signed file links (tickets, exports) go before sign-in: the signature is the credential.
+  // Order matters below: Express runs middleware top to bottom.
   app.use('/api/v1/files', localFilesRouter);
   app.use('/api/v1', auditDenials(pool));                                         // S7.2: log 401/403/404
   app.use(loadUser({ repos }));
@@ -72,6 +88,7 @@ export function createApp({
   app.use('/api/v1', trackingRouter);                                            // S1.1, S1.2
   app.use('/api/v1', createAccessLogRouter(pool));                                // US7 access log (Head only)
 
+  // Nothing above matched: reply with a JSON 404.
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });
   });

@@ -1,3 +1,9 @@
+// FILE: c9-manifest/manifest.service.js  (feature: Excel travel manifest - rules + building the file)
+// Called by: manifest.controller.js (requests, status, download) and manifest.worker.js (building the file).
+// Reads: manifest.repository.js (legs + delays), services/departures.js (students leaving / returning).
+// Writes: the .xlsx to storage (services/storage.js) and the job row in export_jobs.
+// Library: exceljs builds the workbook.
+
 // C9 Manifest Export (S2.1): Excel manifest of approved itineraries, < 10 s. Three sheets, earliest first:
 //   Students leaving and Students returning (one row per student, with housing block), By time (how many leave
 //   and come back when, per block), All legs.
@@ -17,6 +23,7 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const DELAY_HIGHLIGHT_MINUTES = 30; // A1 US1: delays over 30 minutes are highlighted
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+// Job shape sent to the client; download_url appears only when the file is ready.
 export const toJobDto = (job) => ({
   id: job.id,
   format: job.format,
@@ -37,6 +44,7 @@ function parseOptionalDate(value, field) {
   return String(value);
 }
 
+// Validate input, save a job row, then queue it (or build it right away when the queue is down).
 export async function requestManifest({ user, format = 'xlsx', from, to }) {
   if (format === 'pdf') {
     throw new HttpError(422, 'FORMAT_NOT_AVAILABLE', 'PDF export is not available yet. Use Excel.', { format: 'Use xlsx' });
@@ -84,6 +92,7 @@ export async function generateManifest({ jobId, groupIds }) {
   }
 }
 
+// Bold white header row on dark blue, with Excel filter buttons.
 function styleHeader(ws) {
   const header = ws.getRow(1);
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };

@@ -1,3 +1,11 @@
+// FILE: server/src/authController.js  (feature: sign-in, sessions, "who am I")
+// Data in:  Google OAuth (accounts.google.com, oauth2.googleapis.com) or the dev/demo email login.
+// DB tables: roster_entries (who is allowed in, with role + group), users, roles, groups,
+//            sessions (hashed session tokens), access_log (failed sign-ins).
+// Data out: the dip_session cookie, and GET /api/v1/me which the React app (client/src/App.jsx)
+//           calls on load to decide which pages and menu items to show.
+// Mounted by app.js: loadUser() runs on every request; authRoutes() serves the /auth/* and /me routes.
+
 // S7.1: a roster member signs in with Google; a non-roster account sees Account error.
 // A3 endpoints: GET /auth/google/start, GET /auth/google/callback, POST /auth/logout, GET /me,
 // plus GET /auth/config (which sign-in options exist) and a dev-only login for local testing.
@@ -6,6 +14,8 @@ import { createHash, randomBytes } from 'node:crypto';
 
 // ---------- Settings ----------
 
+// Read sign-in settings from environment variables (CLIENT_URL, CORS_ORIGIN, GOOGLE_*, DEV_LOGIN,
+// DEMO_LOGIN, SESSION_HOURS) into one object. Tests pass their own env object.
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production';
   const googleClientId = env.GOOGLE_CLIENT_ID || '';
@@ -35,6 +45,7 @@ export function loadConfig(env = process.env) {
 export function createGoogleClient({ clientId, clientSecret, redirectUri, enabled }, fetchImpl = fetch) {
   return {
     enabled,
+    // Step 1 of the Google flow: the URL we redirect the browser to. `state` protects against forged callbacks.
     authUrl(state) {
       const params = new URLSearchParams({
         client_id: clientId, redirect_uri: redirectUri, response_type: 'code',
@@ -42,6 +53,7 @@ export function createGoogleClient({ clientId, clientSecret, redirectUri, enable
       });
       return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
     },
+    // Step 2: swap the one-time code for an access token, then ask Google who the person is.
     async fetchProfile(code) {
       const tokenRes = await fetchImpl('https://oauth2.googleapis.com/token', {
         method: 'POST',
@@ -75,6 +87,7 @@ const STATE_COOKIE = 'dip_oauth_state';
 const newToken = () => randomBytes(32).toString('hex');
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
+// Turn the raw "a=1; b=2" Cookie header into { a: '1', b: '2' }.
 function parseCookies(header = '') {
   const out = {};
   for (const part of header.split(';')) {
@@ -105,6 +118,7 @@ function cookieOptions(config, maxAgeMs) {
 
 // ---------- Database queries ----------
 
+// All SQL used by sign-in. Grouped by table so app.js/tests can swap in fakes.
 export function createAuthRepos(pool) {
   return {
     roster: {
@@ -182,6 +196,7 @@ export function loadUser({ repos }) {
   };
 }
 
+// Route guard: 401 JSON if no one is signed in. The client treats this as "session expired".
 export function requireUser(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: { code: 'not_signed_in', message: 'Please sign in again.' } });
@@ -210,10 +225,12 @@ export function authRoutes({ repos, google, config }) {
     return true;
   }
 
+  // GET /auth/config - tells the login page which buttons to show (Google, email login, demo note).
   router.get('/auth/config', (_req, res) => {
     res.json({ google: google.enabled, devLogin: config.devLogin, demo: Boolean(config.demo) });
   });
 
+  // GET /auth/google/start - remember a random state in a short-lived cookie, then send the browser to Google.
   router.get('/auth/google/start', (_req, res) => {
     if (!google.enabled) return res.redirect(`${config.clientUrl}/account-error?reason=google_not_configured`);
     const state = newToken();
@@ -221,6 +238,9 @@ export function authRoutes({ repos, google, config }) {
     res.redirect(google.authUrl(state));
   });
 
+  // GET /auth/google/callback - Google sends the browser back here with ?code&state.
+  // Checks: no error, state matches our cookie, Google profile is fetched, email is verified,
+  // email is on the roster. Success -> session cookie + redirect to the app; failure -> /account-error page.
   router.get('/auth/google/callback', async (req, res) => {
     const fail = (reason) => res.redirect(`${config.clientUrl}/account-error?reason=${reason}`);
     const { code, state, error } = req.query;
@@ -258,6 +278,7 @@ export function authRoutes({ repos, google, config }) {
     res.status(204).end();
   });
 
+  // POST /auth/logout - delete the session row and clear the cookie.
   router.post('/auth/logout', async (req, res) => {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (!token) return res.status(401).json({ error: { code: 'not_signed_in', message: 'Not signed in' } });

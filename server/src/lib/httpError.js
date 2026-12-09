@@ -1,3 +1,9 @@
+// FILE: server/src/lib/httpError.js
+// What it does: shared error/handler helpers for the routers.
+//   HttpError    - throw new HttpError(403, 'FORBIDDEN', 'msg') and app.js's error handler turns it into JSON.
+//   asyncHandler - wraps an async route so a rejected promise reaches Express's error handler.
+//   parseId      - turns a URL :id into a positive integer, or throws 404.
+
 // Small helpers. If your project already has an error class / async wrapper, swap the imports instead.
 export class HttpError extends Error {
   constructor(status, code, message, fields) {

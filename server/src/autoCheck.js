@@ -1,3 +1,10 @@
+// FILE: server/src/autoCheck.js  (feature: itinerary auto-check rules)
+// Input:  legs (itinerary_legs rows), stays (itinerary_stays rows), active constraints (constraints table).
+// Output: an array of { rule, field, leg_seq, passed, reason } rows, stored in auto_check_results.
+// Called by: itineraryController.js (runItineraryCheck, after each submission, usually on the worker)
+//            and services/constraintImpact.js (re-checks every itinerary when a constraint changes).
+// Rules: 1 mandatory fields, 2 future dates, 3 time order, 4 continuity, 5 constraints, 6 stays.
+
 // S4.2: the automated pre-booking check (A1 US4). Pure function: same input, same result,
 // no database, so it is fast (well inside the 30 s target) and easy to test.
 // It returns one row per rule, and one per leg for per-leg rules, each passed or failed
@@ -16,8 +23,10 @@ export function formatWhen(value) {
   return `${DATE_FMT.format(d)} ${TIME_FMT.format(d)}`;
 }
 
+// Case- and space-insensitive comparison for city/state names.
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
+// Build one result row in the shape stored in auto_check_results.
 function result(rule, passed, reason, { field = null, leg_seq = null } = {}) {
   return { rule, field, leg_seq, passed, reason };
 }
@@ -37,6 +46,7 @@ function constraintHits(c, state, city, when) {
   return (!c.start_date || day >= dayOf(c.start_date)) && (!c.end_date || day <= dayOf(c.end_date));
 }
 
+// Human sentence for a failed constraint, e.g. "Shimla, Himachal Pradesh is restricted from 01/12/2026 to 05/12/2026 (snow)".
 function describeConstraint(c) {
   const where = c.city ? `${c.city}, ${c.state}` : c.state;
   const from = c.start_date ? DATE_FMT.format(new Date(c.start_date)) : null;
@@ -45,6 +55,8 @@ function describeConstraint(c) {
   return `${where} is restricted${dates}${c.reason ? ` (${c.reason})` : ''}`;
 }
 
+// Main entry point: runs rules 1-6 in order and returns all result rows.
+// Each rule adds either one "passed" row or one "failed" row per problem.
 export function autoCheck(legs, { constraints = [], now = new Date(), stays = [] } = {}) {
   const out = [];
 
@@ -132,6 +144,7 @@ const showDay = (d) => d.split('-').reverse().join('/');
 
 export function checkStays(legs, stays) {
   const out = [];
+  // Failed stay rows use field "s<stay>.<field>" so the form can highlight the right stay input.
   const fail = (seq, field, reason) => out.push(result('stays', false, `Stay ${seq}: ${reason}`, { field: `s${seq}.${field}` }));
   stays.forEach((st, i) => {
     const seq = i + 1;
@@ -153,6 +166,7 @@ export function checkStays(legs, stays) {
     }
     return null;
   });
+  // Overlap check: sort stays by check-in and compare each with the one before it.
   const sorted = stays.map((st, i) => ({ ...st, seq: i + 1 })).sort((a, b) => (a.check_in < b.check_in ? -1 : 1));
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i].check_in < sorted[i - 1].check_out) {

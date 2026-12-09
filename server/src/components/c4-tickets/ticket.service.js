@@ -1,3 +1,14 @@
+// FILE: c4-tickets/ticket.service.js  (feature: tickets - business logic)
+// Called by: ticket.controller.js (HTTP) and ticket.worker.js (background parse job).
+// Reads:  itineraries/legs (c2.adapter.js), tickets + ticket_checks (ticket.repository.js),
+//         min transfer time (c4.deps.js -> settings table), group scope (services/scope.js).
+// Writes: the PDF to storage (services/storage.js), ticket rows/checks, rep notifications (c4.deps.js).
+// Life of a ticket:
+//   rep uploads PDF -> parse_status 'queued' -> job "ticket-parse" -> ticket.parser.js reads the PDF
+//   -> 'parsed' (all fields found) or 'needs_confirmation' (rep fills the gaps via PATCH /fields)
+//   -> runChecks compares it with the itinerary leg (ticket.validation.js) -> review_status
+//      'unreviewed' / 'flagged' -> committee verifies ('verified') or rejects ('flagged' + MANUAL_FLAG).
+
 // C4 Ticket Verification: S5.1 (upload + parse) and S5.2 (cross-check + verify / flag).
 // Rules from A3: uploads only for Approved itineraries; every read is scoped (404 outside scope);
 // parse and cross-check run in the worker, with an inline fallback when the queue is unavailable.
@@ -42,6 +53,7 @@ const toCheckDto = (c) => ({
   checked_at: c.checked_at,
 });
 
+// Load a ticket and make sure the user may see its group; otherwise behave as if it does not exist (404).
 async function loadScoped(db, user, ticketId, { lock = false } = {}) {
   const ticket = await (lock ? repo.lockTicket(db, ticketId) : repo.getTicket(db, ticketId));
   if (!ticket || !(await canAccessGroup(user, ticket.group_id, db))) throw notFound();
@@ -50,6 +62,7 @@ async function loadScoped(db, user, ticketId, { lock = false } = {}) {
 
 // ---------- S5.1: upload ----------
 export async function uploadTicket({ user, itineraryId, legId, file }) {
+  // Guard checks: itinerary visible and Approved, a file is attached, it is small enough and really a PDF.
   const itinerary = await c2.getItinerary(pool, itineraryId);
   if (!itinerary || !(await canAccessGroup(user, itinerary.group_id))) {
     throw new HttpError(404, 'NOT_FOUND', 'Itinerary not found');
@@ -64,6 +77,7 @@ export async function uploadTicket({ user, itineraryId, legId, file }) {
     throw new HttpError(415, 'UNSUPPORTED_TYPE', 'Upload the ticket as a PDF.');
   }
 
+  // If the rep chose a leg, it must belong to this itinerary.
   let legIdNum = null;
   if (legId !== undefined && legId !== null && legId !== '') {
     legIdNum = Number(legId);
@@ -79,6 +93,8 @@ export async function uploadTicket({ user, itineraryId, legId, file }) {
     throw new HttpError(409, 'TICKET_VERIFIED', 'This ticket was already verified by the committee.');
   }
 
+  // Save the file first, then the DB row in a transaction. If the DB write fails, delete the stored file
+  // again so no orphan files are left. 23505 = unique violation (another upload for the same leg won).
   const fileKey = newKey('tickets', 'pdf');
   await putObject(fileKey, file.buffer, 'application/pdf');
 
@@ -97,6 +113,7 @@ export async function uploadTicket({ user, itineraryId, legId, file }) {
   }
   if (previous) deleteObject(previous.file_key).catch(() => {});
 
+  // Start parsing (queued job, or inline fallback) and return the fresh ticket.
   await dispatchParse(ticket.id);
   return toTicketDto(await repo.getTicket(pool, ticket.id));
 }
@@ -120,6 +137,7 @@ export async function processTicket(ticketId) {
   const ticket = await repo.getTicket(pool, ticketId);
   if (!ticket || ticket.parse_status !== 'queued') return;
 
+  // Read the PDF from storage and extract fields, then save them under a row lock.
   const buffer = await getObject(ticket.file_key); // storage errors throw -> pg-boss retries with back-off
   const parsed = await parseTicketPdf(buffer); // bad PDFs do not throw; they come back as "missing"
 
@@ -137,6 +155,7 @@ export async function processTicket(ticketId) {
 }
 
 // ---------- S5.1: Rep confirms or edits fields ----------
+// Check the fields the rep typed in: train number, date (YYYY-MM-DD), time (HH:mm), both stations.
 function validateFields(body = {}) {
   const errors = {};
   const out = {};
@@ -174,6 +193,8 @@ async function runChecks(client, ticketId, { cascade = true } = {}) {
   const ticket = await repo.getTicket(client, ticketId);
   if (!ticket || ticket.parse_status !== 'parsed') return;
 
+  // Gather what the rules need: the itinerary's legs, the minimum transfer time and the other tickets
+  // (their confirmed times make the layover checks more accurate).
   const [legs, minTransit, siblings] = await Promise.all([
     c2.getLegs(client, ticket.itinerary_id),
     getMinTransitMinutes(client),
@@ -183,6 +204,7 @@ async function runChecks(client, ticketId, { cascade = true } = {}) {
     siblings.filter((s) => s.id !== ticket.id && s.parse_status === 'parsed' && s.leg_id).map((s) => [s.leg_id, s.parsed_json]),
   );
 
+  // Run the pure rules (ticket.validation.js). If the ticket had no leg yet and the rules found one, link it.
   const result = evaluateTicket({ fields: ticket.parsed_json, legId: ticket.leg_id, legs, minTransitMinutes: minTransit, siblingFields });
 
   if (!ticket.leg_id && result.leg && !(await repo.findByLeg(client, result.leg.id))) {
@@ -190,6 +212,7 @@ async function runChecks(client, ticketId, { cascade = true } = {}) {
   }
   await repo.replaceAutoChecks(client, ticket.id, result.checks);
 
+  // Work out the new review status; tell the rep when a ticket becomes flagged.
   const redChecks = result.checks.filter((c) => c.flag_level === 'red');
   const anyRed = redChecks.length > 0 || (await repo.hasManualFlag(client, ticket.id));
   const next = nextReviewStatus(ticket.review_status, anyRed);
@@ -210,6 +233,7 @@ async function runChecks(client, ticketId, { cascade = true } = {}) {
 }
 
 // ---------- reads ----------
+// Each ticket of one itinerary, with its check rows.
 export async function listForItinerary({ user, itineraryId }) {
   const itinerary = await c2.getItinerary(pool, itineraryId);
   if (!itinerary || !(await canAccessGroup(user, itinerary.group_id))) {
@@ -247,6 +271,7 @@ const toLegDto = (r) => (r.leg_id
   : null);
 const toGroupDto = (r) => ({ id: r.group_id, code: r.group_code, title: r.group_title });
 
+// Committee/head table. Only groups the user can see; 'not_submitted' lists legs with no ticket instead.
 export async function listForReview({ user, flaggedOnly, status, groupId, limit = 50, cursor }) {
   const groupIds = await visibleGroupIds(user);
   if (groupId && groupIds && !groupIds.includes(Number(groupId))) return { items: [], next_cursor: null };
@@ -276,6 +301,7 @@ export async function listForReview({ user, flaggedOnly, status, groupId, limit 
 }
 
 // ---------- verify / flag (committee and Head for their groups) ----------
+// Approve: clear any manual flag, mark verified, notify the rep.
 export async function verifyTicket({ user, ticketId, note }) {
   const text = note == null ? null : String(note).trim();
   if (text && text.length > 500) throw new HttpError(422, 'VALIDATION', 'Keep the note under 500 characters.', { note: 'Too long' });
@@ -291,6 +317,7 @@ export async function verifyTicket({ user, ticketId, note }) {
   });
 }
 
+// Reject: a reason is required; it is stored as a MANUAL_FLAG check and sent to the rep.
 export async function flagTicket({ user, ticketId, reason }) {
   const text = String(reason ?? '').trim();
   if (text.length < 3 || text.length > 500) {

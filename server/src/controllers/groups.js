@@ -1,3 +1,8 @@
+// FILE: server/src/controllers/groups.js  (feature: Groups list, group detail page, home dashboard cards)
+// Client: client/src/api/groups.js -> pages/groups/GroupsPage.jsx, GroupDetailPage.jsx, pages/HomePage.jsx.
+// DB tables read: groups, themes, group_members, itineraries, itinerary_legs, itinerary_stays, tickets,
+//                 checkins, delay_reports, itinerary_edit_requests, review_comments, users, group_assignments.
+
 // Groups pages and home dashboard data.
 //   GET /api/v1/groups      committee: assigned groups; head: all groups. One summary row per group.
 //   GET /api/v1/groups/:id  one group in full (members, itinerary legs with ticket status, recent check-ins,
@@ -33,6 +38,7 @@ const notFound = (res) => res.status(404).json({ error: { code: 'not_found', mes
 export function createGroupsRouter(pool) {
   const router = express.Router();
 
+  // GET /groups - head gets every group ($1 = true); committee only groups assigned to them.
   router.get('/groups', requireRole('committee', 'head'), async (req, res) => {
     const { rows } = await pool.query(
       `${SUMMARY} WHERE ($1::boolean OR g.id IN (SELECT group_id FROM group_assignments WHERE user_id = $2))
@@ -41,12 +47,15 @@ export function createGroupsRouter(pool) {
     res.json({ items: rows });
   });
 
+  // GET /groups/:id - scope check first (404 when not allowed), then the summary row.
   router.get('/groups/:id', requireRole('committee', 'head', 'rep'), async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || !(await canAccessGroup(pool, req.user, id))) return notFound(res);
     const { rows: [group] } = await pool.query(`${SUMMARY} WHERE g.id = $1`, [id]);
     if (!group) return notFound(res);
 
+    // Load the detail sections in parallel: members, legs with ticket status, last 5 check-ins,
+    // pending edit request, latest committee comment, stays.
     const [members, legs, checkins, editRequest, comment, stays] = await Promise.all([
       pool.query('SELECT name, email, is_rep, housing_block FROM group_members WHERE group_id = $1 ORDER BY is_rep DESC, name', [id]),
       pool.query(

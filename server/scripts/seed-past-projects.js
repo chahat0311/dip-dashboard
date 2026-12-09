@@ -1,3 +1,7 @@
+// FILE: server/scripts/seed-past-projects.js  (run with `npm run seed:past-projects`)
+// Loads the past-projects archive from a spreadsheet (default seed/Data_2023-24.xlsx) into past_projects,
+// using the same parser and upsert as the head's Import panel (c8-past-projects).
+
 // One-off load of the starting data straight into the database (no login needed):
 //   DATABASE_URL=postgres://... npm run seed
 //   DATABASE_URL=postgres://... node scripts/seed-past-projects.js path/to/file.xlsx
@@ -16,6 +20,7 @@ if (!file) {
   process.exit(1);
 }
 
+// Parse, drop duplicates (same year + title), upsert, then print counts, notes and skipped rows.
 const parsed = await parseSpreadsheet(fs.readFileSync(file), path.basename(file));
 const unique = new Map();
 for (const r of parsed.rows) unique.set(`${r.year}|${titleKey(r.title)}`, { ...r, titleKey: titleKey(r.title) });

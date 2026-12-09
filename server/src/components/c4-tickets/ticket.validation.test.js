@@ -1,3 +1,7 @@
+// FILE: c4-tickets/ticket.validation.test.js  (tests, run by `npm test` in server/)
+// Checks the ticket cross-check rules (ticket.validation.js) and the text parser (ticket.parser.js)
+// with plain objects and sample ticket text. No database needed.
+
 // Run: npm test   (node --test)
 import test from 'node:test';
 import assert from 'node:assert/strict';

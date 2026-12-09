@@ -1,9 +1,16 @@
+// FILE: server/src/services/departures.js  (feature: who leaves / returns to campus, and when)
+// DB tables: itineraries (Approved only), itinerary_legs (first or last leg), groups,
+//            group_members (students with their housing block).
+// Used by: controllers/travelSummary.js (Head's Travel manifest page) and the Excel manifest (c9-manifest).
+
 // Students leaving campus (first leg of every approved itinerary) and coming back (last leg), one row per
 // student, earliest first. Used by the head's Travel manifest page and the Excel manifest.
 // groupIds null = every group. `which` is 'leaving' or 'returning'; `at` is the time that matters for it.
 export async function studentTravel(db, { which = 'leaving', groupIds = null, fromDate = null, toDate = null } = {}) {
   const leaving = which === 'leaving';
   const at = leaving ? 'l.depart_at' : 'l.arrive_at';
+  // One row per student: the first leg (leaving) or last leg (returning) of their group's approved itinerary,
+  // optionally filtered by groups and by IST date range.
   const { rows } = await db.query(
     `SELECT ${at} AS at, l.depart_at, l.arrive_at, l.mode, l.train_no, l.from_city, l.from_station, l.to_city, l.to_station,
             g.id AS group_id, g.code AS group_code, g.title AS group_title,

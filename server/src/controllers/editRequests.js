@@ -1,3 +1,7 @@
+// FILE: server/src/controllers/editRequests.js  (feature: rep asks to edit a locked itinerary)
+// DB tables: itineraries, itinerary_edit_requests (one pending request per itinerary), admin_action_log.
+// Client: client/src/api/groups.js, called from the Itinerary page (rep asks) and the group page (committee decides).
+
 // A submitted itinerary is locked for the rep. To change it they ask, with a reason:
 //   POST /api/v1/itineraries/:id/edit-requests   rep of that group     { reason }
 //   POST /api/v1/edit-requests/:id/decision      committee or head     { decision: 'allow' | 'decline' }
@@ -9,6 +13,7 @@ import { canAccessGroup, deny, requireRole } from '../middleware/accessControl.j
 export function createEditRequestRouter(pool) {
   const router = express.Router();
 
+  // Rep: validate the reason, load the latest version of the itinerary, check it is the rep's group and locked.
   router.post('/itineraries/:id/edit-requests', requireRole('rep'), async (req, res) => {
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
     if (reason.length < 5 || reason.length > 500) {
@@ -22,6 +27,7 @@ export function createEditRequestRouter(pool) {
     if (!['Pending review', 'Approved'].includes(it.status)) {
       return deny(res, 409, 'not_locked', 'This itinerary can already be edited.');
     }
+    // The partial unique index only allows one pending request; DO NOTHING + no row back = already asked.
     const { rows: [request] } = await pool.query(
       `INSERT INTO itinerary_edit_requests (itinerary_id, reason, requested_by) VALUES ($1, $2, $3)
        ON CONFLICT (itinerary_id) WHERE status = 'pending' DO NOTHING RETURNING *`,
@@ -30,6 +36,8 @@ export function createEditRequestRouter(pool) {
     res.status(201).json(request);
   });
 
+  // Committee/head: lock the pending request, check scope, record the decision, unlock the itinerary
+  // when allowed, and write an audit row - all in one transaction.
   router.post('/edit-requests/:id/decision', requireRole('committee', 'head'), async (req, res) => {
     const decision = req.body?.decision;
     if (!['allow', 'decline'].includes(decision)) return deny(res, 422, 'validation', 'Choose allow or decline.');

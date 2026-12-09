@@ -1,3 +1,7 @@
+// FILE: c7-notifications/notification.repository.js  (SQL only)
+// DB table: notifications (user_id, kind, subject_type, subject_id, body, read_at, emailed_at, created_at);
+// users + roles are joined to find a group's reps.
+
 // SQL for C7 in-app notifications. Only C7 writes the notifications table (A3 section 2, rule 1);
 // other components call createNotification / notifyGroupReps from notification.service.js.
 // `db` is a pg Pool or a pg client, so a caller can insert inside its own transaction.
@@ -26,6 +30,7 @@ export async function insertForGroupReps(db, groupId, { kind, subjectType, subje
   return rows;
 }
 
+// Newest notifications for one user (limit decided by the service).
 export async function listForUser(db, userId, limit) {
   const { rows } = await db.query(
     `SELECT ${COLUMNS}

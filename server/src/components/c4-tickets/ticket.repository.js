@@ -1,4 +1,10 @@
+// FILE: c4-tickets/ticket.repository.js  (all SQL for tickets)
+// DB tables: tickets (one row per uploaded PDF, linked to an itinerary leg), ticket_checks (one row per
+// check result, flag_level green/amber/red), joined with itineraries, groups and itinerary_legs.
+// Used by: ticket.service.js only.
+
 // SQL for C4. Only C4 writes tickets / ticket_checks (A3 section 2, rule 1).
+// Base SELECT: a ticket plus its group id and the itinerary's status.
 const TICKET_WITH_GROUP = `
   SELECT t.*, i.group_id, i.status AS itinerary_status
     FROM tickets t
@@ -9,6 +15,7 @@ export async function getTicket(db, id) {
   return rows[0] ?? null;
 }
 
+// Same as getTicket but locks the row (FOR UPDATE) so two reviewers cannot change it at the same time.
 export async function lockTicket(db, id) {
   const { rows } = await db.query(`${TICKET_WITH_GROUP} WHERE t.id = $1 FOR UPDATE OF t`, [id]);
   return rows[0] ?? null;
@@ -60,6 +67,7 @@ export async function setLeg(db, id, legId) {
   await db.query('UPDATE tickets SET leg_id = $2 WHERE id = $1', [id, legId]);
 }
 
+// Save what the parser read from the PDF (parsed_json) and whether parsing worked (parse_status).
 export async function updateParsed(db, id, { parsedJson, parseStatus }) {
   await db.query(
     'UPDATE tickets SET parsed_json = $2::jsonb, parse_status = $3 WHERE id = $1',
@@ -71,6 +79,7 @@ export async function setReviewStatus(db, id, status) {
   await db.query('UPDATE tickets SET review_status = $2 WHERE id = $1', [id, status]);
 }
 
+// Committee decision: review_status plus who/when/note.
 export async function markReviewed(db, id, { status, by, note }) {
   await db.query(
     `UPDATE tickets
@@ -84,6 +93,7 @@ export async function markReviewed(db, id, { status, by, note }) {
 export async function replaceAutoChecks(db, ticketId, checks) {
   await db.query("DELETE FROM ticket_checks WHERE ticket_id = $1 AND rule_code <> 'MANUAL_FLAG'", [ticketId]);
   if (!checks.length) return;
+  // Build one multi-row INSERT: ($1, $2..$6), ($1, $7..$11), ... with the ticket id shared as $1.
   const params = [ticketId];
   const values = checks.map((c) => {
     params.push(c.rule_code, c.field, c.expected, c.found, c.flag_level);
@@ -126,6 +136,7 @@ export const REVIEW_FILTERS = {
 export async function listForReview(db, { groupIds, groupId, flaggedOnly, status, limit, cursor }) {
   const where = [];
   const params = [];
+  // Build the WHERE clause step by step; each "?" becomes the next $n placeholder.
   const add = (sql, value) => {
     params.push(value);
     where.push(sql.replace('?', `$${params.length}`));
@@ -135,6 +146,7 @@ export async function listForReview(db, { groupIds, groupId, flaggedOnly, status
   if (flaggedOnly) where.push("t.review_status = 'flagged'");
   if (REVIEW_FILTERS[status]) add('t.review_status = ANY(?::text[])', REVIEW_FILTERS[status]);
   if (cursor) add('t.id < ?', cursor);
+  // Ask for one extra row so the service can tell whether there is a next page.
   params.push(limit + 1);
 
   const { rows } = await db.query(

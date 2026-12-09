@@ -1,3 +1,7 @@
+// FILE: server/scripts/migrate.js  (run with `npm run migrate`, also part of `npm run db:setup` and CI)
+// Creates/updates the database schema from server/db/migrations/*.sql.
+// Which files already ran is stored in the schema_migrations table, so each file runs only once.
+
 // Minimal forward-only migration runner.
 // Applies every db/migrations/*.sql file not yet recorded in schema_migrations,
 // in filename order, each inside its own transaction.
@@ -17,6 +21,7 @@ async function main() {
       name TEXT PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
+    // Work out which migration files are new, then apply them in filename order (001, 002, ...).
     const { rows } = await client.query('SELECT name FROM schema_migrations');
     const applied = new Set(rows.map((r) => r.name));
     const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();

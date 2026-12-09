@@ -1,3 +1,5 @@
+-- Used by: controllers/geotags.js (trip mode switch, geotag photos) and controllers/groups.js (geotags today).
+
 -- Trip mode: the head switches it on while groups are travelling. Reps then post check-ins and
 -- 3 geotagged photos a day. Stored in the settings table (created in 007).
 INSERT INTO settings (key, value) VALUES ('trip_mode', '{"on": false}') ON CONFLICT (key) DO NOTHING;

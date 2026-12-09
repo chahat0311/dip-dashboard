@@ -1,3 +1,6 @@
+// FILE: c8-past-projects/past-project.test.js  (tests, run by `npm test` in server/)
+// Checks the cleaning helpers and the spreadsheet import, including the real seed/Data_2023-24.xlsx file.
+
 // Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';

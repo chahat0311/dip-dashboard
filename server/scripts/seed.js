@@ -1,3 +1,8 @@
+// FILE: server/scripts/seed.js  (run with `npm run seed`, also part of `npm run db:setup` and CI)
+// Fills an empty database with test data built by db/seed-data.js: themes, groups, users, roster,
+// group members, committee assignments and two sample itineraries. Every insert uses ON CONFLICT,
+// so running it twice changes nothing. All inserts happen in one transaction.
+
 // Seeds 24 test groups plus users, roster, assignments and two sample itineraries.
 // Safe to run more than once: existing rows are left alone.
 import 'dotenv/config';
@@ -15,6 +20,7 @@ async function main() {
       await client.query('INSERT INTO themes (label) VALUES ($1) ON CONFLICT (label) DO NOTHING', [label]);
     }
 
+    // Groups refer to their theme by label (looked up with a sub-select).
     for (const g of seed.groups) {
       await client.query(
         `INSERT INTO groups (code, title, year, theme_id, primary_state, city)
@@ -24,6 +30,7 @@ async function main() {
       );
     }
 
+    // Each user also gets a roster entry; the roster is what sign-in checks (authController.js).
     for (const u of seed.users) {
       const params = [u.email, u.name, u.role, u.group];
       await client.query(
@@ -50,6 +57,7 @@ async function main() {
       );
     }
 
+    // Which committee member looks after which group (drives committee scope everywhere).
     for (const a of seed.assignments) {
       await client.query(
         `INSERT INTO group_assignments (group_id, user_id, kind)
@@ -59,6 +67,7 @@ async function main() {
       );
     }
 
+    // Sample itineraries and their legs; skipped when that group/version already exists.
     for (const it of seed.itineraries) {
       const rep = `rep.${it.group.toLowerCase()}@dip.example.test`;
       const { rows } = await client.query(

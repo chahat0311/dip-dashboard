@@ -1,3 +1,5 @@
+-- Used by: services/constraintImpact.js (writes) and controllers/constraints.js (reads impacts/notices).
+
 -- S6.2 (Chirag): impact flags and in-app notices. Needs 005 (users/itineraries) and 008 (constraints, constraint_change_log).
 CREATE TABLE constraint_impacts (
   constraint_id BIGINT NOT NULL REFERENCES constraints(id),

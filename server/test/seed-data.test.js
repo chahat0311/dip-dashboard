@@ -1,3 +1,5 @@
+// FILE: server/test/seed-data.test.js  (run by `npm test`) - checks the shape of the seed data in db/seed-data.js.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSeed, GROUP_COUNT, MEMBERS_PER_GROUP } from '../db/seed-data.js';

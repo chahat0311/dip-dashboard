@@ -1,3 +1,7 @@
+// FILE: server/src/controllers/pdfRead.js  (feature: fill the itinerary form from a PDF)
+// Re-uses the ticket text extraction from c4-tickets/ticket.parser.js. No database access.
+// Client: client/src/components/itinerary/PdfReadButton.jsx on the Itinerary page.
+
 // "Read from PDF" on the itinerary form. The rep uploads a ticket, a hotel booking or a day plan; we read the text
 // and return what we could find so the form can be filled in. Nothing is saved: the rep checks the fields and submits.
 //   POST /api/v1/pdf-read/:kind   kind = travel | stay | daily   (multipart field "file", PDF up to 10 MB, reps only)
@@ -30,9 +34,11 @@ export function findTime(s = '') {
   return h < 24 && Number(m[2]) < 60 ? `${pad(h)}:${m[2]}` : null;
 }
 
+// The text right after a label such as "Arrival:" (up to 60 characters on the same line).
 const after = (text, label) => text.match(new RegExp(`${label}\\*?\\s*[:-]?\\s*([^\\n]{0,60})`, 'i'))?.[1] ?? '';
 
 /** A train/bus/flight ticket -> one travel leg. */
+// Mode is guessed from words in the text (flight / bus), otherwise train.
 export function readTravel(text) {
   const { fields } = parseTicketText(text);
   const arrival = after(text, 'Arrival');
@@ -83,9 +89,11 @@ export function readDaily(text) {
   return { days };
 }
 
+// Which reader handles each :kind in the URL.
 const READERS = { travel: readTravel, stay: readStay, daily: readDaily };
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }).single('file');
 
+// POST /pdf-read/:kind - accept one PDF in memory, check it really starts with %PDF, extract text, read fields.
 export function createPdfReadRouter() {
   const router = express.Router();
   router.post('/pdf-read/:kind', requireRole('rep'), (req, res, next) => upload(req, res, (err) => {

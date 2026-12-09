@@ -1,3 +1,7 @@
+// FILE: server/src/routes/sprint5b.js
+// What it does: combines the tickets router (c4) and manifest router (c9) into one router mounted by app.js
+// under /api/v1. The block comment at the bottom is old wiring notes; app.js already does this.
+
 // Single mount point for the Sprint 5b routes.
 import express from 'express';
 import ticketRoutes from '../components/c4-tickets/ticket.controller.js';

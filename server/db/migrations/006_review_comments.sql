@@ -1,3 +1,5 @@
+-- Used by: controllers/reviewController.js, controllers/groups.js (latest comment) and the audit writers.
+
 -- S4.3 / S7.2 (Chirag): review comments, and the admin action log the decision endpoint writes to.
 -- access_log is NOT created here: migration 005 owns it (it already has the status column auditDenials uses).
 CREATE TABLE IF NOT EXISTS review_comments (

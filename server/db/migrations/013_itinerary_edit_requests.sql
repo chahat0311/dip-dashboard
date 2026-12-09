@@ -1,3 +1,5 @@
+-- Used by: controllers/editRequests.js and controllers/groups.js (pending request on the group page).
+
 -- A submitted itinerary is locked. The rep asks to edit it with a reason; the committee or Head allows or declines.
 -- Allowing sets the itinerary to 'Changes requested', which unlocks the rep's form.
 CREATE TABLE IF NOT EXISTS itinerary_edit_requests (

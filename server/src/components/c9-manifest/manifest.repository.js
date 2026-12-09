@@ -1,3 +1,7 @@
+// FILE: c9-manifest/manifest.repository.js  (SQL only)
+// DB tables: writes export_jobs (status queued -> running -> ready/failed, file_key of the .xlsx);
+// reads itineraries, itinerary_legs, groups and delay_reports (delays reported by reps on the Tracking feature).
+
 // SQL for C9. Writes only export_jobs (A3 section 2, rule 1); reads itineraries / legs / groups / delay_reports
 // of C2, C5 and C1 (in the A3 layering these are reads through those services - swap if you have them).
 
@@ -15,6 +19,7 @@ export async function getJob(db, id) {
   return rows[0] ?? null;
 }
 
+// Only the person who asked for an export can see or download it.
 export async function getJobForRequester(db, id, userId) {
   const { rows } = await db.query('SELECT * FROM export_jobs WHERE id = $1 AND requested_by = $2', [id, userId]);
   return rows[0] ?? null;

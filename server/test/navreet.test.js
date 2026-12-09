@@ -1,3 +1,7 @@
+// FILE: server/test/navreet.test.js  (run by `npm test`)
+// Route-level tests for sign-in (authController.js), the itinerary form (itineraryController.js) and
+// the auto-check rules (autoCheck.js), using in-memory fake repositories instead of PostgreSQL.
+
 // Tests for Navreet's stories: S7.1 (sign-in), S4.1 (itinerary form), S4.2 (auto-check).
 // The routes run against in-memory fakes of the database layer, so no Postgres is needed.
 import { describe, test } from 'node:test';

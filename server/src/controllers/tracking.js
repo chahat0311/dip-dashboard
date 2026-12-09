@@ -1,3 +1,9 @@
+// FILE: server/src/controllers/tracking.js  (feature: live tracking - check-ins, delays, map)
+// Who: reps post for their own group; committee (assigned groups) and head (all) read the map.
+// DB tables: checkins (location points, also geotag photos), delay_reports, groups, group_assignments.
+// Client: client/src/pages/committee/TrackingMap.jsx (map) and the rep's Home page check-in/delay forms.
+// Delays are also read by the Excel manifest (c9-manifest) and the group pages (controllers/groups.js).
+
 // S1.1  Rep posts a check-in (location + time) or a delay in minutes.
 // S1.2  Committee sees assigned groups on a map (GET /tracking); delays over 30 minutes are highlighted.
 //
@@ -24,11 +30,13 @@ const KINDS = ['Departure', 'Connection', 'Arrival', 'Scheduled'];
 const DELAY_HIGHLIGHT_MINUTES = 30;
 const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
+// Reps may only post for their own group (404 otherwise).
 async function assertOwnGroup(user, gid) {
   const own = /^\d+$/.test(gid) && String(user.groupId) === gid;
   if (!own || !(await db.query('SELECT 1 FROM groups WHERE id = $1', [gid])).rowCount) throw notFound();
 }
 
+// Latitude/longitude in range, a known kind, a time that is not in the future (5 min tolerance).
 function validateCheckin(body) {
   const errors = {};
   const num = (v, lo, hi) => (v === '' || v == null || !Number.isFinite(Number(v)) || Number(v) < lo || Number(v) > hi ? null : Number(v));
@@ -55,6 +63,7 @@ function validateDelay(body) {
 
 const router = express.Router();
 
+// POST /groups/:gid/checkins - save one location point.
 router.post('/groups/:gid/checkins', requireRole('rep'), wrap(async (req, res) => {
   const c = validateCheckin(req.body || {});
   await assertOwnGroup(req.user, req.params.gid);
@@ -66,6 +75,7 @@ router.post('/groups/:gid/checkins', requireRole('rep'), wrap(async (req, res) =
   res.status(201).json(rows[0]);
 }));
 
+// POST /groups/:gid/delays - save a reported delay in minutes.
 router.post('/groups/:gid/delays', requireRole('rep'), wrap(async (req, res) => {
   const d = validateDelay(req.body || {});
   await assertOwnGroup(req.user, req.params.gid);
@@ -76,6 +86,8 @@ router.post('/groups/:gid/delays', requireRole('rep'), wrap(async (req, res) => 
   res.status(201).json(rows[0]);
 }));
 
+// GET /tracking - for each visible group: latest check-in and latest delay (LATERAL = "latest row per group").
+// Delays over 30 minutes are flagged as highlighted for the map.
 router.get('/tracking', requireRole('committee', 'head'), wrap(async (req, res) => {
   const { rows } = await db.query(
     `SELECT g.id AS group_id, g.code, g.title,

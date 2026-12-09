@@ -1,3 +1,5 @@
+// FILE: server/eslint.config.js - lint rules for `npm run lint` (also run in CI).
+
 import js from '@eslint/js';
 import globals from 'globals';
 

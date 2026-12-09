@@ -1,3 +1,8 @@
+// FILE: client/src/App.jsx  (top of the React app: sign-in state, menu, and which page shows for which URL)
+// Data: GET /api/v1/me (api.js) tells us who is signed in, their role and group.
+// Flow: loading -> not signed in = LoginPage.jsx -> signed in = Shell (top bar + menu) + the page for the URL.
+// Menus and routes differ per role (rep / committee / head); the server still checks every request.
+
 // Top-level routing by path. Kept tiny on purpose (no router library yet):
 //   /health          T2 walking skeleton
 //   /account-error   S7.1 refused sign-in
@@ -27,6 +32,8 @@ function HealthPage() {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
+  // Ask the API's /health route; runs again each time "Check again" bumps `attempt`.
+  // `cancelled` stops a late answer from updating the page after it has gone.
   useEffect(() => {
     let cancelled = false;
     fetchHealth()
@@ -82,6 +89,7 @@ const ROLE_LABELS = {
   rep: 'Group Rep', committee: 'Committee member', head: 'Head of DIP',
 };
 
+// Page frame for signed-in users: logo, scope label, role menu, name, notification bell, sign out.
 function Shell({ user, onSignOut, children }) {
   const { pathname } = useLocation();
   const scope = user.role === 'rep' ? `${user.group.code} workspace`
@@ -115,6 +123,7 @@ export default function App() {
   const [user, setUser] = useState(undefined); // undefined = checking, null = signed out
   const [expired, setExpired] = useState(false);
 
+  // Who am I? Success -> store the user; any error (401) -> signed out.
   const loadMe = useCallback(() => {
     api.me().then((u) => { setExpired(false); setUser(u); }).catch(() => setUser(null));
   }, []);
@@ -138,6 +147,7 @@ export default function App() {
     setUser(null);
   }
 
+  // Pick what to render: special pages first, then loading, then login, then the signed-in app.
   if (path === '/health') return <HealthPage />;
   if (path === '/account-error') {
     return <AccountErrorPage reason={new URLSearchParams(window.location.search).get('reason')} />;
@@ -145,6 +155,7 @@ export default function App() {
   if (user === undefined) return <p className="hint center">Loading…</p>;
   if (!user) return <LoginPage expired={expired} onSignedIn={loadMe} />;
 
+  // Routes per role. Only routes listed for the user's role exist; anything else redirects to their first page.
   return (
     <Shell user={user} onSignOut={signOut}>
       <Routes>

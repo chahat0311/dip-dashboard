@@ -1,3 +1,5 @@
+// FILE: client/test/navreet.test.js  (Vitest) - tests the itinerary form helpers in src/itineraryHelpers.js.
+
 import { describe, expect, it } from 'vitest';
 import {
   accountErrorMessage, emptyLeg, failedCheckMap, fieldErrorMap, formatWhen, fromSaved, isoToLocal, localToIso, toPayload,

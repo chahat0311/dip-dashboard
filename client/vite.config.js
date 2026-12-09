@@ -1,3 +1,5 @@
+// FILE: client/vite.config.js  (build tool settings: `npm run dev`, `npm run build`, and Vitest for `npm test`)
+
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 

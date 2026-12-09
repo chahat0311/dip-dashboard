@@ -1,3 +1,6 @@
+/* FILE: client/src/styles/notifications.css
+   Notification bell, dropdown and rows (components/notifications). */
+
 /* N1 / REP-14 in-app notifications. All classes are prefixed nf- so nothing else is affected. */
 .nf-bell { position: relative; }
 .nf-bell__btn { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 6px; border-radius: 99px; border: 1px solid transparent; background: none; color: var(--accent); }

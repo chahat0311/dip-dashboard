@@ -1,3 +1,5 @@
+// FILE: client/src/components/ui/Submitted.jsx - display only, used by many pages after a successful save.
+
 // A small animated tick shown after something is sent (itinerary, edit request, decision, ticket).
 export default function Submitted({ text }) {
   return (

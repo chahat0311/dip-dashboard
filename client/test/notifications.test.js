@@ -1,3 +1,5 @@
+// FILE: client/test/notifications.test.js  (Vitest) - tests lib/notificationFormat.js and api/notifications.js with a fake fetch.
+
 import { describe, expect, it } from 'vitest';
 import { badgeText, kindLabel, timeAgo } from '../src/lib/notificationFormat.js';
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../src/api/notifications.js';

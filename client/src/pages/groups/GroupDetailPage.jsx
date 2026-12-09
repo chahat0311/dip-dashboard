@@ -1,3 +1,8 @@
+// FILE: client/src/pages/groups/GroupDetailPage.jsx  (routes /groups/:id for staff, /my-group for the rep)
+// Server calls (api/groups.js): GET /groups/:id (controllers/groups.js), POST /itineraries/:id/decision
+// (controllers/reviewController.js), POST /edit-requests/:id/decision (controllers/editRequests.js).
+// Embedded: DailyPlan.jsx (read-only here), GeotagGallery.jsx (today's photos), ReasonDialog.jsx (send back).
+
 // One group in full: where they are, members, itinerary with ticket status per leg, a link to their pin on
 // the map, and a placeholder for LMS submissions. Committee and Head can approve the itinerary, send it back,
 // and allow or decline the rep's request to edit it.
@@ -24,6 +29,7 @@ export default function GroupDetailPage({ user, groupId }) {
   const [askChanges, setAskChanges] = useState(false);
   const canDecide = ['committee', 'head'].includes(user.role);
 
+  // Load everything about the group in one request; reloaded after every decision.
   const load = useCallback(() => getGroup(id).then(setData).catch((e) => setError(e.message)), [id]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
@@ -33,6 +39,7 @@ export default function GroupDetailPage({ user, groupId }) {
     if (data && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
   }, [data, hash]);
 
+  // Run a decision (approve / send back / allow / decline), show a confirmation and reload.
   async function act(promise, text) {
     setError('');
     try {

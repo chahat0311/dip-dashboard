@@ -1,3 +1,7 @@
+// FILE: client/src/pages/PlacesPage.jsx  (route /places, every role; committee/head can edit)
+// Server: /api/v1/constraints routes in server/src/controllers/constraints.js (via api/groups.js).
+// Saving a restriction makes the server re-check every live itinerary (services/constraintImpact.js).
+
 // Places: every state, and whether groups may travel there. Committee and Head mark a state (or one city in it)
 // as not allowed for some dates, edit it, or allow it again. Reps see the same list read-only.
 // Restrictions are checked automatically when an itinerary is submitted (S6.1 / S6.2).
@@ -79,6 +83,7 @@ function HistoryDialog({ rule, onClose }) {
   const [log, setLog] = useState(null);
   const [impacts, setImpacts] = useState(null);
   const [error, setError] = useState('');
+  // Load the change log and the affected itineraries together when the dialog opens.
   useEffect(() => {
     Promise.all([restrictionLog(rule.id), restrictionImpacts(rule.id)])
       .then(([l, i]) => { setLog(l); setImpacts(i); })
@@ -135,12 +140,14 @@ export default function PlacesPage({ user }) {
   const past = useMemo(() => (rules ?? []).filter((r) => r.status !== 'active'), [rules]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
+  // One row per state, with its active restrictions, filtered by the search box / "only restricted" toggle.
   const rows = useMemo(() => STATES.map((state) => {
     const mine = active.filter((r) => r.state.toLowerCase() === state.toLowerCase());
     const status = mine.some((r) => !r.city) ? 'Not allowed' : mine.length ? 'Some places not allowed' : 'Allowed';
     return { state, status, rules: mine };
   }).filter((r) => r.state.toLowerCase().includes(search.toLowerCase()) && (!onlyRestricted || r.rules.length)), [active, search, onlyRestricted]);
 
+  // Add or edit, then reload the list.
   async function save(body) {
     if (editing.rule) await editRestriction(editing.rule.id, body);
     else await addRestriction(body);
@@ -150,6 +157,7 @@ export default function PlacesPage({ user }) {
     setEditing(null);
     await load();
   }
+  // "Allow again" = withdraw the restriction on the server.
   async function lift(rule) {
     setError('');
     try {

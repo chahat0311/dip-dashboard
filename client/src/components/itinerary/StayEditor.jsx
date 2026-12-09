@@ -1,9 +1,13 @@
+// FILE: client/src/components/itinerary/StayEditor.jsx  (Stay tab of ItineraryPage.jsx)
+// No server calls: it edits one stay in the parent's state; the parent submits it with the itinerary.
+
 // One place the group stays: hotel / hostel name, where it is, a map link, and check-in / check-out days.
 // Errors are keyed "s<seq>.<field>" (from the server's validation or the auto-check).
 import { STATES, citiesFor } from '../../itineraryHelpers.js';
 
 export default function StayEditor({ stay, seq, errors, canRemove, onChange, onRemove }) {
   const err = (f) => errors[`s${seq}.${f}`];
+  // Shared props for an input bound to one stay field, with its error state.
   const field = (f) => ({
     value: stay[f], 'aria-invalid': Boolean(err(f)), onChange: (e) => onChange({ [f]: e.target.value }),
   });

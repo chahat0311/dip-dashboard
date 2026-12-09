@@ -1,3 +1,7 @@
+// FILE: client/src/components/geotag/TripModeSwitch.jsx  (shown on the staff Home page)
+// Server: GET /trip-mode and PUT /trip-mode (head only), in server/src/controllers/geotags.js.
+// Turning it on also notifies every rep (done on the server).
+
 // Head's switch for trip mode. While it is on, every rep is asked for 3 geotagged photos a day and can check in.
 // Committee members see the same card without the button.
 import { useCallback, useEffect, useState } from 'react';

@@ -1,3 +1,5 @@
+// FILE: client/test/places.test.js  (Vitest) - tests station -> state/city lookup in src/itineraryHelpers.js.
+
 import { describe, expect, it } from 'vitest';
 import { placeForStation, stateForCity } from '../src/itineraryHelpers.js';
 

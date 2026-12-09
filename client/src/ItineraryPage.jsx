@@ -1,3 +1,11 @@
+// FILE: client/src/ItineraryPage.jsx  (feature: the rep's Itinerary page, route /rep/itinerary)
+// Server calls:
+//   api.js          GET /groups/:gid/itineraries, GET /itineraries/:id, POST /groups/:gid/itineraries
+//                   (server/src/itineraryController.js; the auto-check is server/src/autoCheck.js)
+//   api/groups.js   GET /groups/:id (edit request + latest committee comment), POST /itineraries/:id/edit-requests
+// Child components: components/itinerary/StayEditor.jsx, DailyPlan.jsx, PdfReadButton.jsx, ui/ReasonDialog.jsx.
+// Helpers (form <-> API conversion): itineraryHelpers.js.
+
 // REP-03 Itinerary (S4.1 + S4.2) in three parts: Travel (legs), Stay (where the group sleeps) and the Daily plan.
 // Travel and Stay are submitted together; status becomes Pending review and the auto-check results come back
 // with a reason for each failure, naming the field. A failed check can be fixed and resubmitted straight away.
@@ -21,6 +29,7 @@ const STATUS_TONE = {
   'Pending review': 'pending', 'Changes requested': 'bad', Approved: 'good', Superseded: 'muted',
 };
 
+// Coloured label for the itinerary status.
 function StatusChip({ status }) {
   return <span className={`chip ${STATUS_TONE[status] || 'muted'}`}>{status}</span>;
 }
@@ -98,6 +107,7 @@ function PlacePicker({ prefix, leg, seq, errors, onChange }) {
   );
 }
 
+// One travel leg in the form: from/to places, mode, train number and IST date-times, each with its error text.
 function LegEditor({ leg, seq, errors, canRemove, onChange, onRemove }) {
   const err = (f) => errors[`${seq}.${f}`];
   return (
@@ -142,6 +152,7 @@ function LegEditor({ leg, seq, errors, canRemove, onChange, onRemove }) {
   );
 }
 
+// Shows the server's auto-check result: "Checking..." while the worker runs, then one line per rule.
 function AutoCheckPanel({ checks, status }) {
   if (status === 'Running') {
     return <section className="card" aria-live="polite"><h2>Checking your itinerary…</h2></section>;
@@ -186,6 +197,8 @@ function legFromPdf(fields, previous) {
 // Locked once the automatic check has passed (and while approved). A failed check can be fixed straight away.
 const isLocked = (it) => Boolean(it) && (it.status === 'Approved' || (it.status === 'Pending review' && it.auto_check_status === 'Passed'));
 
+// Page state: the saved version from the server (`current`), the form being edited (`legs`, `stays`),
+// field errors, the message banner, the review info and which tab is open.
 export default function ItineraryPage({ user, onExpired }) {
   const groupId = user.group.id;
   const [current, setCurrent] = useState(undefined); // undefined = loading, null = none yet
@@ -199,6 +212,7 @@ export default function ItineraryPage({ user, onExpired }) {
   const [asking, setAsking] = useState(false);
   const [tab, setTab] = useState('travel');
 
+  // Put a saved itinerary from the server into the form and mark the fields its failed checks point at.
   const showSaved = useCallback((detail) => {
     setCurrent(detail);
     if (!detail) return;
@@ -231,6 +245,7 @@ export default function ItineraryPage({ user, onExpired }) {
     if (itineraryId) getGroup(groupId).then(setReview).catch(() => {});
   }, [groupId, itineraryId]);
 
+  // Lock rules (same as the server): when locked, saved legs/stays are read-only and only new ones at the end count.
   const it = current?.itinerary;
   const locked = isLocked(it);
   const savedLegs = locked ? current.legs.length : 0;
@@ -256,6 +271,7 @@ export default function ItineraryPage({ user, onExpired }) {
     return () => clearInterval(timer);
   }, [checkingId]);
 
+  // Small state updaters used by the form inputs and the "Read from PDF" buttons.
   const updateLeg = (i, patch) => setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const updateStay = (i, patch) => setStays((ss) => ss.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const addLeg = () => setLegs((ls) => [...ls, emptyLeg(ls.at(-1))]);
@@ -274,6 +290,7 @@ export default function ItineraryPage({ user, onExpired }) {
     return [...base, stay];
   });
 
+  // Submit Travel + Stay as a new version. 422 -> show the server's field errors in the form.
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -296,6 +313,7 @@ export default function ItineraryPage({ user, onExpired }) {
     }
   }
 
+  // Locked itinerary: ask the committee for permission to edit (reason required), then reload the review info.
   async function sendEditRequest(reason) {
     await requestEdit(it.id, reason);
     setAsking(false);

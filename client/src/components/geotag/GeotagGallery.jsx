@@ -1,3 +1,6 @@
+// FILE: client/src/components/geotag/GeotagGallery.jsx  (shown on GroupDetailPage.jsx)
+// Server: GET /groups/:gid/geotags?date= (server/src/controllers/geotags.js); photo links are short-lived signed URLs.
+
 // A group's geotagged photos for one day (today by default), for the group page.
 import { useCallback, useEffect, useState } from 'react';
 import { listGeotags } from '../../api/groups.js';

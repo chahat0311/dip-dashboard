@@ -1,3 +1,6 @@
+// FILE: client/src/components/itinerary/PdfReadButton.jsx  (used by ItineraryPage.jsx and DailyPlan.jsx)
+// Server: POST /pdf-read/:kind with kind travel | stay | daily (server/src/controllers/pdfRead.js). Nothing is saved.
+
 // "Read from PDF": the rep picks a ticket, hotel booking or day plan; the server reads it and we pass back
 // what it found so the form can be filled in. The rep still checks every field before submitting.
 import { useRef, useState } from 'react';
@@ -8,6 +11,7 @@ export default function PdfReadButton({ kind, label, onRead, disabled }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Send the chosen PDF, then hand the fields the server found to the parent form (onRead).
   async function pick(file) {
     if (!file) return;
     setBusy(true);

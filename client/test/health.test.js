@@ -1,3 +1,5 @@
+// FILE: client/test/health.test.js  (run by `npm test` in client/, Vitest) - tests src/health.js.
+
 import { describe, expect, it } from 'vitest';
 import { apiBaseUrl, describeHealth, fetchHealth } from '../src/health.js';
 

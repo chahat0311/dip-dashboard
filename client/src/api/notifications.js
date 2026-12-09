@@ -1,3 +1,7 @@
+// FILE: client/src/api/notifications.js  (API calls for the notification bell)
+// Server: server/src/components/c7-notifications (GET /notifications, POST /:id/read, POST /mark-all-read).
+// Used by: hooks/useNotifications.js -> components/notifications/NotificationBell.jsx.
+
 // N1 (C7) API calls. Same conventions as src/api.js: session cookie, base URL from VITE_API_URL,
 // errors in the {error:{code,message}} shape. Kept in its own file so no shared client code changes.
 import { ApiError } from '../api.js';

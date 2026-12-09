@@ -1,3 +1,5 @@
+// FILE: client/src/components/notifications/NotificationItem.jsx - display only (data comes from NotificationBell.jsx).
+
 // One notification row, used by the bell dropdown and the Notifications page.
 // Unread rows are bold with a dot; clicking an unread row marks it read.
 import { formatDateTimeIST } from '../../lib/format.js';

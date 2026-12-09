@@ -1,3 +1,7 @@
+// FILE: client/src/components/tickets/ConfirmFieldsForm.jsx  (shown inside LegTicketRow.jsx)
+// When the server could not read every field from the ticket PDF (parse_status 'needs_confirmation'), the rep
+// types the missing ones here. LegTicketRow sends them with PATCH /tickets/:id/fields.
+
 import { FIELD_LABELS } from '../../lib/format.js';
 
 const FIELDS = [

@@ -1,7 +1,13 @@
+// FILE: client/src/api/tickets.js  (API calls for tickets)
+// Server: server/src/components/c4-tickets/ticket.controller.js.
+// Used by: rep side pages/rep/TicketsPage.jsx (+ components/tickets/*), committee side
+// pages/committee/TicketVerificationPage.jsx and TicketDetailDrawer.jsx.
+
 import { api, apiUrl } from './http.js';
 
 export const listItineraryTickets = (itineraryId) => api.get(`/itineraries/${itineraryId}/tickets`);
 
+// The PDF goes as multipart form data, with the leg it belongs to.
 export function uploadTicket(itineraryId, file, legId) {
   const form = new FormData();
   form.append('file', file);

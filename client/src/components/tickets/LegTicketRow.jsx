@@ -1,3 +1,7 @@
+// FILE: client/src/components/tickets/LegTicketRow.jsx  (one row per leg on pages/rep/TicketsPage.jsx)
+// Server: PATCH /tickets/:id/fields (confirm fields) via api/tickets.js; the upload itself is done by the parent.
+// Shows: upload box (PdfDropzone), status badges (StatusBadge), confirm form, and red mismatches from ticket_checks.
+
 import { useState } from 'react';
 import { confirmFields } from '../../api/tickets.js';
 import { formatCheckValue, formatDate, formatDateTimeIST, formatTime, FIELD_LABELS, redChecks } from '../../lib/format.js';
@@ -12,6 +16,7 @@ const SHOWN = [['train_no', 'Train'], ['date', 'Date'], ['time', 'Time'], ['from
 export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploading, uploadError }) {
   const ticket = entry?.ticket;
   const checks = entry?.checks ?? [];
+  // Split red checks into the committee's rejection (MANUAL_FLAG) and automatic mismatches.
   const reds = redChecks(checks);
   const rejected = reds.find((c) => c.rule_code === 'MANUAL_FLAG'); // the committee's comment when it rejected the ticket
   const autoReds = reds.filter((c) => c.rule_code !== 'MANUAL_FLAG');
@@ -20,6 +25,7 @@ export default function LegTicketRow({ leg, entry, onUpload, onChanged, uploadin
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
 
+  // Send the confirmed fields; 422 errors are shown next to each field.
   const submit = async (values) => {
     setSaving(true);
     setFieldErrors({});

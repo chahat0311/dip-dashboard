@@ -1,3 +1,7 @@
+// FILE: client/src/pages/groups/groupLabels.js
+// Shared by HomePage.jsx, GroupsPage.jsx and GroupDetailPage.jsx. Works on the group summary fields from
+// GET /groups (tickets_missing, tickets_awaiting, tickets_flagged, delay_minutes, ...).
+
 // Shared wording and links for the Home and Groups pages.
 
 /** Tickets still needing something: not uploaded, waiting for approval, or sent back for changes. */

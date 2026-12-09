@@ -1,3 +1,9 @@
+// FILE: client/src/pages/committee/TicketDetailDrawer.jsx  (committee/head: review one ticket)
+// Opened from TicketVerificationPage.jsx when a row is clicked.
+// Server calls: GET /tickets/:id/checks, GET /itineraries/:id (the approved legs to compare with),
+// GET /tickets/:id/file (the PDF, shown in a frame), POST /tickets/:id/verify (approve) and
+// POST /tickets/:id/flag (reject with a reason). Server: server/src/components/c4-tickets.
+
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/http.js';
 import { flagTicket, getChecks, ticketFileUrl, verifyTicket } from '../../api/tickets.js';
@@ -17,6 +23,7 @@ export default function TicketDetailDrawer({ item, onClose, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
+  // Load the ticket's check rows and its itinerary's legs together.
   const load = useCallback(async () => {
     try {
       const [c, itinerary] = await Promise.all([getChecks(ticket.id), api.get(`/itineraries/${ticket.itinerary_id}`)]);
@@ -28,6 +35,8 @@ export default function TicketDetailDrawer({ item, onClose, onChanged }) {
   }, [ticket.id, ticket.itinerary_id]);
 
   // Start the first load from a callback, not synchronously inside the effect (react-hooks lint rule).
+  //     const onKey
+  // Escape closes the drawer.
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -35,6 +44,7 @@ export default function TicketDetailDrawer({ item, onClose, onChanged }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // Run approve/reject, then let the parent list reload.
   const act = async (fn) => {
     setBusy(true);
     setActionError('');
@@ -49,6 +59,7 @@ export default function TicketDetailDrawer({ item, onClose, onChanged }) {
     }
   };
 
+  // Split the checks into field comparisons, layover (connection) checks and the reviewer's own note.
   const canReview = ticket.parse_status === 'parsed';
   const fieldChecks = checks.filter((c) => !c.field.startsWith('layover') && c.field !== 'manual');
   const layoverChecks = checks.filter((c) => c.field.startsWith('layover'));

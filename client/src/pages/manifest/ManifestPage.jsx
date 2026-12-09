@@ -1,3 +1,8 @@
+// FILE: client/src/pages/manifest/ManifestPage.jsx  (route /manifest, head only)
+// Server (api/exports.js): POST /exports/manifest to start, GET /exports/:id polled every second until ready,
+// GET /exports for recent files, then the browser opens /exports/:id/download (a signed link to the .xlsx).
+// Server files: server/src/components/c9-manifest/*. The summary at the top is TravelSummary.jsx.
+
 // Head's Travel manifest page: who is leaving and coming back, by housing block (TravelSummary), and the Excel
 // manifest: choose the departure dates to include (or all), then download. The file has four sheets:
 // Students leaving, Students returning (each with housing block), By time and All legs.
@@ -25,6 +30,7 @@ export default function ExportPage() {
   const [recent, setRecent] = useState([]);
   const startedAt = useRef(0);
 
+  // Load the most recent exports (shown as "last generated" and the recent list).
   const refreshLast = useCallback(async () => {
     try {
       const jobs = await listExports(5);
@@ -44,6 +50,7 @@ export default function ExportPage() {
     a.remove();
   };
 
+  // Export finished: download the file and refresh the recent list.
   const finish = useCallback(async (job) => {
     setPhase('idle');
     setJobId(null);
@@ -54,6 +61,7 @@ export default function ExportPage() {
     }
   }, [refreshLast]);
 
+  // "Generate": start a job for the chosen dates; polling below takes over.
   const start = async () => {
     setError('');
     setPhase('generating');
@@ -70,6 +78,7 @@ export default function ExportPage() {
     }
   };
 
+  // While a job is running, ask the server for its status every second.
   usePolling(async () => {
     const job = await getExport(jobId);
     if (job.status === 'ready') await finish(job);

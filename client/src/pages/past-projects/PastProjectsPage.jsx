@@ -1,3 +1,8 @@
+// FILE: client/src/pages/past-projects/PastProjectsPage.jsx  (route /past-projects, every role)
+// Server (api/pastProjects.js -> c8-past-projects): GET /past-projects (filtered, paged list),
+// GET /past-projects/filters (dropdown values), DELETE /past-projects/:id; GET /me decides if head tools show.
+// Children: ProjectDialog.jsx (add/edit), ImportPanel.jsx (spreadsheet upload).
+
 // Past projects (US3 / C8). Route: <Route path="/past-projects" element={<PastProjectsPage />} />
 // Everyone can read and filter. Only the Head sees add / edit / delete / upload (the server enforces it).
 import { useCallback, useEffect, useState } from 'react';
@@ -22,6 +27,7 @@ export default function PastProjectsPage() {
 
   const loadOptions = useCallback(async () => setOptions(await getFilters()), []);
 
+  // Load the list for the current filters; "Load more" appends the next page.
   const load = useCallback(async ({ append = false, from = null } = {}) => {
     setLoading(true);
     setError('');
@@ -44,6 +50,7 @@ export default function PastProjectsPage() {
   }, [loadOptions]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
+  // After any change, reload both the list and the filter options (a new year or group may have appeared).
   const refreshAll = async () => { await Promise.all([load(), loadOptions()]); };
   const setFilter = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }));
   const filtered = Boolean(filters.year || filters.group || filters.theme);

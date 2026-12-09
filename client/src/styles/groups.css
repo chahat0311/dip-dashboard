@@ -1,3 +1,6 @@
+/* FILE: client/src/styles/groups.css
+   Home, Groups, group detail, Places, manifest and access log pages. */
+
 /* Home and Groups pages. Colours come from styles.css. */
 .gp-page { display: grid; gap: 18px; }
 .gp-page h1, .gp-page h3, .gp-page p { margin: 0; }
